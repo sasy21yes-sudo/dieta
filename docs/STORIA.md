@@ -111,6 +111,7 @@ foto.js         foto dei progressi (IndexedDB) + guide di inquadratura +
                 timelapse + confronto a cursore
 camera.js       la fotocamera a schermo intero: una schermata, due mestieri
                 (i progressi col timer, il piatto con la cornice)
+allinea.js      riallineare uno scatto: sposta, scala, ruota, specchia
 sw.js           cache offline; rete-prima su tutto, cache come riserva
 manifest.json   PWA
 data/dieta.json IL DOMINIO alimentare — vedi sotto
@@ -257,6 +258,8 @@ non un dettaglio.
 - **Misure guidate** — una alla volta, con dove passare il metro disegnato sulla
   sagoma e il controllo dei valori fuori scala
 - **Come si esegue** — due fotogrammi per esercizio dal catalogo pubblico
+- **Allinea gli scatti** — ogni foto si sposta, ingrandisce, ruota e specchia
+  sopra la prima in trasparenza, così il timelapse sta fermo; l'originale resta
 - **Confronto foto a cursore** — prima e dopo sovrapposte, con la riga che si
   trascina
 - **Passi e sonno da un Comando iOS**, senza scriverli a mano
