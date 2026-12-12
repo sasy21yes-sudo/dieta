@@ -1369,6 +1369,35 @@ html.camf-on,html.camf-on body{overflow:hidden}
   .camf-shot span{transition:none}
 }
 
+/* ---------------- riallineare uno scatto ----------------
+   Lo stesso nero della fotocamera: la superficie e' la foto. I comandi stanno
+   sotto, fuori dall'immagine, perche' qui si guardano i bordi. */
+html.camf-on #toast{z-index:90}
+.alli-top{flex:none;display:flex;align-items:center;gap:10px;padding:8px 12px}
+.alli-tit{flex:1;min-width:0;text-align:center;font-size:15px;line-height:1.25}
+.alli-tit b{display:block;font-weight:600}
+.alli-tit span{display:block;font-size:12px;opacity:.7}
+.alli-ok{flex:none;height:36px;padding:0 15px;border:0;border-radius:18px;
+  background:#fff;color:#111;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.alli-stage{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.alli-stage .camf-v{outline:1px solid rgba(255,255,255,.28)}
+.alli-img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;
+  display:block;pointer-events:none;-webkit-user-drag:none}
+.alli-pan{flex:none;padding:10px 14px 8px}
+.alli-pan .camf-riga{justify-content:center;margin-bottom:6px}
+.alli-pan .camf-riga button{font-family:inherit}
+.alli-cur{display:grid;grid-template-columns:76px 1fr 48px;align-items:center;
+  gap:10px;height:36px;font-size:13px}
+.alli-cur .l{opacity:.75}
+.alli-cur .v{text-align:right;font-variant-numeric:tabular-nums}
+.alli-cur input{width:100%;min-width:0;margin:0;height:32px;accent-color:#fff}
+.alli-cur.spento{visibility:hidden}
+.alli-bar{display:flex;justify-content:space-around;gap:4px;margin-top:4px}
+.alli-b{flex:1;min-width:0;min-height:48px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:3px;border:0;padding:0;
+  background:none;color:#fff;font:inherit;font-size:11px;cursor:pointer}
+.alli-b:disabled{opacity:.35}
+
 /* ---------------- prendere le misure ---------------- */
 .mis-fig{display:flex;justify-content:center;margin:6px 0 10px}
 .mis-fig svg{width:112px;height:auto;display:block}

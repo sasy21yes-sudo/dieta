@@ -3240,6 +3240,33 @@ Tre guide sopra l'anteprima, in ordine di quanto servono:
 L'opacità è regolabile perché su una foto scura il fantasma sparisce e su una
 chiara copre l'anteprima.
 
+### Riallineare uno scatto gia' fatto
+
+Le guide servono prima di scattare, ma l'archivio ha gia' dentro foto prese
+piu' da vicino, storte o specchiate da un'altra app, e nel timelapse si vedono
+tutte. `allinea.js` le sposta, scala, ruota e specchia con il **primo scatto
+della posa** in trasparenza sopra. Il primo e non il precedente come default:
+allineando ognuno a quello prima, gli errori piccoli si sommano.
+
+- **L'originale resta** (`orig`), con la regolazione (`reg`) accanto; `blob` e'
+  il risultato gia' disegnato. L'alternativa era applicare la trasformazione
+  in CSS dove la foto si mostra, ma i posti sono cinque (galleria, cursore,
+  timelapse, fantasma, export) e uno dimenticato mostra la foto storta. Il
+  prezzo e' una seconda immagine, solo per gli scatti toccati.
+- **Una matrice sola** (`alliMatrice()`) per l'anteprima e per il canvas: si
+  salva quello che si vede.
+- **La cornice e' quella del primo scatto**: con proporzioni diverse il
+  timelapse ballerebbe anche con le foto allineate. Per questo una foto di
+  un'altra proporzione si ritaglia anche se non la si tocca.
+- **Specchiare ribalta quello che si vede**: su una foto gia' girata e spostata
+  si invertono anche angolo e spostamento orizzontale.
+- **Il pizzico gira solo dopo 5 gradi**: chi ingrandisce ruota sempre un po' le
+  dita senza volerlo.
+- "Allinea gli scatti" sotto il timelapse li passa in fila, e le frecce salvano.
+
+Provato a 375x667 con tocchi simulati via DevTools: trascinamento, pizzico,
+salvataggio, export e reimport, ritorno all'originale.
+
 ### Prendere le misure
 
 Il problema delle circonferenze non è scrivere il numero: è prenderlo **sempre

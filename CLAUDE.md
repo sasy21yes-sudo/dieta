@@ -56,6 +56,7 @@ palestra.js  registro, mappa, forma-fatica      seduta.js     seduta guidata, re
 carico.js    scarico e acciacchi                cardio.js     cardio, sport, GPS
 peso.js      pesate anomale, ciclo              spesa.js      spesa e dispensa
 prodotti.js  prodotti, codici a barre, OFF      foto.js / camera.js  foto e fotocamera
+allinea.js   riallineare uno scatto: sposta, scala, ruota, specchia
 scambio.js   import/export di pezzi di piano    copie.js      copie del backup in IndexedDB
 pdf.js       generatore PDF a mano              statistiche.js conti del resoconto
 ai.js        compone e valida le domande all'AI assistente.js la nuvoletta
@@ -88,6 +89,10 @@ test.html / test.js   controlli fissi
   `verificato` (etichetta), `tabella`, `stima` — e la UI dice "stimato".
   Open Food Facts, codici a barre via OFF e alimenti generati da un modello
   nascono `stima`.
+- Uno scatto riallineato (`allinea.js`) tiene `orig` e `reg`; `blob` e' il
+  risultato gia' disegnato, ed e' quello che tutti mostrano. Ogni modifica
+  riparte da `orig`, mai da `blob`. `alliMatrice()` e' l'unico conto, per
+  l'anteprima e per il file. Backup e import delle foto portano tutti e tre.
 - Un profilo = una chiave `dieta.v1:<id>`; cambiare profilo ricarica la pagina.
 - **Moduli** (`S.settings.moduli`: piano, hyrox, ai): spegnere nasconde, non
   cancella. I backup vecchi passano da `modulliDaStato()`.

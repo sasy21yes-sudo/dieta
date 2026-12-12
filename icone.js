@@ -96,6 +96,14 @@ const ICONE = {
   giracam: { d: ['M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5',
                  'M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5',
                  'M15 8.5l3 2.5-3 2.5', 'M9 15.5l-3-2.5 3-2.5'] },
+  /* lo scatto da riallineare: "flip-horizontal" di Lucide, il giro e le due
+     punte di Feather */
+  specchia: { d: ['M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3',
+                  'M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3',
+                  'M12 20v2', 'M12 14v2', 'M12 8v2', 'M12 2v2'] },
+  ruota: { d: ['M23 4v6h-6', 'M20.49 15a9 9 0 1 1-2.12-9.36L23 10'] },
+  indietro: { d: ['M15 18l-6-6 6-6'] },
+  avanti: { d: ['M9 18l6-6-6-6'] },
   carica: { d: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4',
                 'M17 8l-5-5-5 5', 'M12 3v12'] },
   telefono: { d: ['M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z',

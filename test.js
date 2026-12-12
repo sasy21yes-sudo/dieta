@@ -546,13 +546,68 @@ function casiVuoto() {
   verifica('senza pesate il mese chiede pesate, non inventa un verdetto', giudizioMese().stato === 'dati');
 }
 
+/** Riallineare uno scatto: l'anteprima e il file escono dalla stessa matrice. */
+async function casiAllinea() {
+  const porta = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const uguali = (a, b, tol = 1e-6) => a.every((v, i) => vicino(v, b[i], tol));
+  const z = ALLI_ZERO;
+  verifica('allinea: senza tocchi una 3:4 riempie la cornice 3:4',
+    uguali(porta(alliMatrice(z, 900, 1200, 300, 400), 0, 0), [0, 0])
+    && uguali(porta(alliMatrice(z, 900, 1200, 300, 400), 900, 1200), [300, 400]));
+  verifica('allinea: lo specchio scambia destra e sinistra e basta',
+    uguali(porta(alliMatrice(alliSpecchia(z), 900, 1200, 300, 400), 0, 0), [300, 0]));
+
+  const storta = { x: .1, y: -.05, s: 1.3, r: 12, m: true };
+  const M = alliMatrice(storta, 900, 1200, 300, 400);
+  const P = porta(M, 250, 700);
+  const S2 = porta(alliMatrice(alliSpecchia(storta), 900, 1200, 300, 400), 250, 700);
+  verifica('allinea: specchiare una foto gia\' storta ribalta quello che si vede',
+    uguali(S2, [300 - P[0], P[1]]), S2 + ' contro ' + P);
+  const N = porta(alliMatrice(alliAttorno(storta, 300, 400, P[0], P[1], 1.4, 9), 900, 1200, 300, 400), 250, 700);
+  verifica('allinea: il punto sotto il dito resta fermo mentre si ingrandisce e si gira', uguali(N, P));
+  let q = { ...z };
+  for (let i = 0; i < 4; i++) {
+    q = alliQuarto(q, 1600, 900, 300, 400);
+    if (i === 0) {
+      const a = porta(alliMatrice(q, 1600, 900, 300, 400), 0, 0);
+      const b = porta(alliMatrice(q, 1600, 900, 300, 400), 1600, 900);
+      verifica('allinea: una foto sdraiata, girata, riempie la cornice in piedi',
+        vicino(Math.abs(a[0] - b[0]), 300, 1e-6) && Math.abs(a[1] - b[1]) >= 400);
+    }
+  }
+  verifica('allinea: quattro quarti di giro riportano al punto di partenza',
+    vicino(q.s, 1, 1e-9) && vicino(q.r, 0, 1e-9) && vicino(q.x, 0, 1e-9));
+  const via = alliAttorno(z, 300, 400, 0, 0, 99, 0, 5000, 0);
+  verifica('allinea: la foto non si perde fuori dalla cornice', via.x <= .5 && via.s <= ALLI_MAX);
+
+  // il file: un quadrante rosso, girato, specchiato, e poi l'originale che torna
+  const cv = document.createElement('canvas'); cv.width = 300; cv.height = 400;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#00f'; g.fillRect(0, 0, 300, 400);
+  g.fillStyle = '#f00'; g.fillRect(0, 0, 150, 200);
+  const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+  const f = { id: 'a', giorno: today(), posa: 'fronte', blob, w: 300, h: 400, peso: 70 };
+  const { img } = await alliImmagine(blob);
+  const n = await alliApplica(f, img, alliSpecchia(z), .75);
+  const { img: fatta } = await alliImmagine(n.blob);
+  const px = (im, x, y) => { const k = document.createElement('canvas'); k.width = 300; k.height = 400;
+    k.getContext('2d').drawImage(im, 0, 0); return k.getContext('2d').getImageData(x, y, 1, 1).data; };
+  verifica('allinea: il file salvato e\' specchiato come l\'anteprima',
+    px(fatta, 225, 100)[0] > 200 && px(fatta, 75, 100)[2] > 200);
+  verifica('allinea: l\'originale resta, col peso e il giorno', n.orig === blob && n.peso === 70 && n.reg.m);
+  const t = alliOriginale(n);
+  verifica('allinea: si torna alla foto com\'era', t.blob === blob && t.w === 300 && !t.orig && !t.reg);
+  const az = await alliApplica(n, img, { ...z }, .75);
+  verifica('allinea: azzerare e salvare butta la copia', az.blob === blob && !az.orig);
+}
+
 /* ------------------------------------------------------------------ via */
 (async () => {
   const out = document.getElementById('esito');
   try {
     await caricaApp();
-    for (const f of [casiMese, casiPrevisione, casiAttivita, casiMisure, casiDiario, casiScarico, casiCalendario, casiSpunti, casiPrevisioni, casiTarget, casiGeneraSettimana, casiLeve, casiVuoto]) {
-      try { f(); } catch (e) { verifica(f.name + ' non deve lanciare', false, e.message); }
+    for (const f of [casiMese, casiPrevisione, casiAttivita, casiMisure, casiDiario, casiScarico, casiCalendario, casiSpunti, casiPrevisioni, casiTarget, casiGeneraSettimana, casiLeve, casiAllinea, casiVuoto]) {
+      try { await f(); } catch (e) { verifica(f.name + ' non deve lanciare', false, e.message); }
     }
   } catch (e) {
     verifica('l\'app si carica', false, e.message);

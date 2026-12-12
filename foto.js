@@ -263,7 +263,7 @@ function viewFoto(v) {
       const fig = el('figure');
       fig.innerHTML = `<img src="${u}" alt="${esc(f.giorno)}">`
         + `<figcaption>${esc(f.giorno.slice(5))}</figcaption>`;
-      fig.onclick = () => sheetScatto(f, u);
+      fig.onclick = () => sheetScatto(f, u, mie);
       gal.append(fig);
     }
     c.append(gal);
@@ -333,6 +333,15 @@ function lapseCard(mie) {
     }, 420);
   };
   mostra(i);
+
+  /* Si parte dal primo ancora da sistemare: lo scatto zero e' il riferimento. */
+  const al = el('button', 'btn wide', 'Allinea gli scatti');
+  al.style.marginTop = '10px';
+  al.onclick = () => {
+    const n = mie.findIndex((f, j) => j > 0 && !f.reg);
+    alliApri(mie, n < 0 ? 1 : n, true);
+  };
+  c.append(al);
   c.append(el('p', 'note',
     'Non e\' un file video: l\'app non puo\' generarne uno senza librerie esterne. '
     + 'E\' una sequenza sfogliabile, che per guardare i progressi fa lo stesso lavoro.'));
@@ -340,7 +349,7 @@ function lapseCard(mie) {
 }
 
 /* --------------------------------------------------------- singolo scatto */
-function sheetScatto(f, url) {
+function sheetScatto(f, url, mie = [f]) {
   const w = el('div');
   w.append(el('div', 'eyebrow', esc(f.posa)));
   w.append(el('h2', 'sec', f.giorno));
@@ -351,6 +360,20 @@ function sheetScatto(f, url) {
   w.append(box);
   w.append(el('p', 'muted',
     `${f.w}×${f.h} px${f.peso != null ? ' · ' + nf(f.peso, 1) + ' kg quel giorno' : ''}`));
+
+  const al = el('button', 'btn wide pri', 'Sposta, ruota, specchia');
+  al.style.marginBottom = '8px';
+  al.onclick = () => alliApri(mie, mie.indexOf(f));
+  w.append(al);
+
+  if (f.orig) {
+    const or = el('button', 'btn wide', 'Torna alla foto originale');
+    or.style.marginBottom = '8px';
+    or.onclick = async () => {
+      await fotoSalva(alliOriginale(f)); closeSheet(); route(); toast('Originale ripristinato');
+    };
+    w.append(or);
+  }
 
   const sc = el('button', 'btn wide', 'Salva sul telefono');
   sc.onclick = () => {
@@ -460,7 +483,7 @@ const bloB64 = b => new Promise((ok, no) => {
 /** Quante sono e quanto pesano, prima di decidere. */
 async function fotoPeso() {
   const t = await fotoTutte();
-  const byte = t.reduce((a, f) => a + (f.blob?.size || 0), 0);
+  const byte = t.reduce((a, f) => a + (f.blob?.size || 0) + (f.orig?.size || 0), 0);
   const prog = t.filter(f => (f.tipo || 'progresso') === 'progresso').length;
   return { n: t.length, prog, piatti: t.length - prog, byte,
            stima: Math.round(byte * 1.37) };
@@ -474,7 +497,10 @@ async function fotoEsporta() {
   for (const f of t) scatti.push({
     id: f.id, giorno: f.giorno, posa: f.posa, w: f.w, h: f.h,
     tipo: f.tipo || 'progresso', nota: f.nota || null,
-    peso: f.peso ?? null, dati: await bloB64(f.blob)
+    peso: f.peso ?? null, dati: await bloB64(f.blob),
+    // uno scatto riallineato porta con se' l'originale, o dopo un ripristino
+    // non si potrebbe piu' tornare indietro
+    ...(f.orig ? { orig: await bloB64(f.orig), ow: f.ow, oh: f.oh, reg: f.reg } : {})
   });
   download('dieta-foto-' + today() + '.json',
     JSON.stringify({ formato: FOTO_FMT, quando: today(), n: scatti.length, scatti }),
@@ -491,7 +517,9 @@ async function fotoImporta(o) {
     const blob = await (await fetch(s.dati)).blob();
     await fotoSalva({ id: s.id, giorno: s.giorno || today(), posa: s.posa || 'fronte',
                       blob, w: s.w || 0, h: s.h || 0, peso: s.peso ?? null,
-                      tipo: s.tipo || 'progresso', nota: s.nota || null });
+                      tipo: s.tipo || 'progresso', nota: s.nota || null,
+                      ...(s.orig ? { orig: await (await fetch(s.orig)).blob(),
+                                     ow: s.ow, oh: s.oh, reg: s.reg } : {}) });
     n++;
   }
   /* Il contatore dei traguardi vive in `S` perche' i traguardi si calcolano
