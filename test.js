@@ -813,6 +813,10 @@ function casiBilanciere() {
 
 /** Il marchio: lo stesso tracciato su schermo, tela e carta. */
 async function casiLogo() {
+  // dentro `.cw` le svg sono larghe 100%: il logo deve portarsi le sue misure
+  const firma = [...logoMarchio().querySelectorAll('svg')];
+  verifica('logo: le misure stanno nello stile, nessuna carta lo ingrandisce',
+    firma.length === 2 && firma.every(x => parseFloat(x.style.width) > 0 && parseFloat(x.style.height) <= 46), firma.map(x => x.style.cssText).join(' / '));
   for (const k of ['sagoma', 'mezzo', 'luce'])
     verifica(`logo: "${k}" usa solo M, C e Z`, /^[MCZ\d\s-]+$/.test(LOGO[k]) && LOGO[k].startsWith('M') && LOGO[k].endsWith('Z'));
   const sc = logoScritta('Dietà è'), solo = logoScritta('DIETA E');

@@ -6918,3 +6918,18 @@ riguarda piu'; Safari poi la tiene da parte per indirizzo, e anche
 riaggiungendola poteva ridare la vecchia. Il disegno nuovo si chiamava ancora
 `icon-180.png`. Ora e' `busto-180.png`: al prossimo cambio di disegno, nome
 nuovo (index.html, manifest.json, sw.js, piano.js, docs/logo/fai.py).
+
+### La firma gigante nella pagina delle foto
+
+`.cw svg{width:100%}` e' pensata per i grafici, e le foto a confronto stanno in
+una `.cw`: la testa prendeva la larghezza della carta. E `.lapse` non era
+`relative`, quindi la firma del timelapse andava a spasso per la pagina. Ora
+logo e nome portano le misure nello stile. Non l'avevano vista le prove perche'
+le schermate di controllo avevano le fotocamere e non il confronto con scatti
+veri dentro.
+
+Dopo un ripristino la pagina diceva "Nessuno scatto: il primo e' il riferimento"
+a chi ne aveva decine nell'altro file. `cartaFotoMancanti()` usa il conteggio
+che viaggia nel backup (`nFoto`) per dire che mancano e da dove si rimettono.
+L'indirizzo del file da scaricare durava quattro secondi: su iPhone si sceglie
+dove salvarlo dopo, e quello delle foto e' grande.

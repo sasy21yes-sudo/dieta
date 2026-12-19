@@ -222,6 +222,7 @@ function viewFoto(v) {
 
   fotoProgressi().then(tutte => {
     const mie = tutte.filter(f => f.posa === fotoPosa);
+    if (!tutte.length && S.settings.nFoto > 0) { cont.append(cartaFotoMancanti()); return; }
     if (!mie.length) {
       cont.append(el('div', 'card', '<p class="muted">Nessuno scatto in questa posa. '
         + 'Il primo e\' il riferimento: da li\' in poi ogni confronto ha senso.</p>'));
@@ -285,6 +286,29 @@ function viewFoto(v) {
   }).catch(e => {
     cont.append(el('div', 'card', `<p class="muted">Archivio foto non disponibile: ${esc(e.message || e)}</p>`));
   });
+}
+
+/**
+ * Il diario dice che le foto c'erano, e qui non ce n'e' nessuna: e' il caso di
+ * chi ha appena rimesso un backup. "Il primo scatto e' il riferimento" gli
+ * faceva credere di averle perse.
+ */
+function cartaFotoMancanti() {
+  const n = S.settings.nFoto, c = el('div', 'card');
+  c.append(el('h2', 'sec', n === 1 ? 'Manca la tua foto' : `Mancano le tue ${n} foto`));
+  c.lastChild.style.marginTop = '0';
+  c.append(el('p', 'muted', 'Il backup porta i dati, le foto stanno in un altro file. Aprendo la vecchia '
+    + 'app: menu ⋯, «Le foto, a parte», «Salva le foto». Poi rimetti qui quel file, che si chiama '
+    + '<strong>dieta-foto</strong> con la data.'));
+  const b = el('button', 'btn wide pri', 'Rimetti le foto da un file');
+  b.style.marginTop = '10px';
+  b.onclick = () => sheetFotoBackup();
+  const no = el('button', 'btn wide', 'Non mi servono più');
+  no.style.marginTop = '8px';
+  no.onclick = () => { S.settings.nFoto = 0; save(); route(); };
+  c.append(b, no);
+  c.append(el('p', 'hint', 'Finché non le vedi qui, non togliere la vecchia app dalla schermata Home.'));
+  return c;
 }
 
 function giorniFra(a, b) {
@@ -389,7 +413,10 @@ function sheetScatto(f, url, mie = [f]) {
   del.textContent = 'Elimina scatto';
   del.onclick = async () => {
     if (!confirm('Eliminare questo scatto? Non si puo\' annullare.')) return;
-    await fotoElimina(f.id); closeSheet(); route(); toast('Eliminato');
+    await fotoElimina(f.id);
+    // tolta apposta: non deve risultare "mancante"
+    S.settings.nFoto = (await fotoProgressi()).length; save();
+    closeSheet(); route(); toast('Eliminato');
   };
   w.append(del);
   sheet(w);

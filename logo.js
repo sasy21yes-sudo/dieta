@@ -1106,18 +1106,23 @@ function logoScritta(nome = LOGO_NOME) {
   return _logoScritte[nome] = { w: Math.max(0, x - 72), d: d.trim() };
 }
 
+/* Le misure stanno anche nello stile, non solo negli attributi: dentro una carta
+   dei grafici `.cw svg{width:100%}` batte gli attributi, e il logo diventava
+   grande come la foto. */
+const logoMisure = (w, h) => ({ width: w, height: h, style: `width:${w}px;height:${h}px` });
+
 /** Il nome come SVG, alto `h` pixel, nel colore del testo. */
 function logoNome(h = 12) {
-  const n = logoScritta(), s = mk('svg', { viewBox: `0 0 ${n.w} 700`, height: h,
-    width: Math.round(h * n.w / 700), role: 'img', 'aria-label': LOGO_NOME, class: 'logo-n' });
+  const n = logoScritta(), s = mk('svg', { viewBox: `0 0 ${n.w} 700`,
+    ...logoMisure(Math.round(h * n.w / 700), h), role: 'img', 'aria-label': LOGO_NOME, class: 'logo-n' });
   s.append(mk('path', { d: n.d, fill: 'currentColor' }));
   return s;
 }
 
 /** La testa come SVG, alta `h` pixel. */
 function logoSVG(h = 30, toni = LOGO_TONI) {
-  const s = mk('svg', { viewBox: `0 0 ${LOGO.w} ${LOGO.h}`, height: h,
-    width: Math.round(h * LOGO.w / LOGO.h), 'aria-hidden': 'true', class: 'logo-t' });
+  const s = mk('svg', { viewBox: `0 0 ${LOGO.w} ${LOGO.h}`,
+    ...logoMisure(Math.round(h * LOGO.w / LOGO.h), h), 'aria-hidden': 'true', class: 'logo-t' });
   for (const k of ['sagoma', 'mezzo', 'luce'])
     s.append(mk('path', { d: LOGO[k], fill: toni[k], 'fill-rule': 'evenodd' }));
   return s;

@@ -3981,7 +3981,9 @@ function icsFile() {
 function download(name, text, type = 'text/plain') {
   const url = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' }));
   const a = el('a'); a.href = url; a.download = name; document.body.append(a);
-  a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  // dieci minuti: su iPhone il file si scrive solo dopo aver scelto dove, e
+  // quello delle foto e' grande. In quattro secondi l'indirizzo era gia' morto
+  a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 6e5);
 }
 
 /**
@@ -4081,8 +4083,8 @@ function sheetImport(grezzo) {
   w.append(no);
 
   w.append(el('p', 'note',
-    'Le foto non sono nel file: stanno in IndexedDB perche\' in localStorage non '
-    + 'ci starebbero, e vanno salvate a parte dalla scheda Foto.'));
+    'Le foto non sono in questo file. Hanno il loro: si salva e si rimette dal menu, '
+    + '«Le foto, a parte».'));
   sheet(w);
 }
 
