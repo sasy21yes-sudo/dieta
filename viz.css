@@ -1247,7 +1247,9 @@ html.camf-on,html.camf-on body{overflow:hidden}
    il ritaglio c'e', ma e' lo stesso che `camfCattura()` mette nel file. */
 .camf-stage{flex:1;min-height:0;display:flex;align-items:center;
   justify-content:center;overflow:hidden}
-.camf-v{position:relative;overflow:hidden;background:#000}
+/* `isolation`: quello che sta sopra il video (firma, guide, lampo) ha i suoi
+   z-index, e devono valere solo qui dentro. Senza, la firma bucava l'esito. */
+.camf-v{position:relative;overflow:hidden;background:#000;isolation:isolate}
 .camf-v video{width:100%;height:100%;object-fit:cover;display:block}
 .camf-v.specchio video{transform:scaleX(-1)}
 /* la guida non si specchia insieme all'anteprima: il fantasma e' un altro

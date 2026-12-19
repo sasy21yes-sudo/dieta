@@ -212,6 +212,26 @@ function bilPasso(tr, f) {
   return { x, y, ok: true, s: m.s };
 }
 
+/**
+ * Il punto da **disegnare**, che non e' quello misurato.
+ *
+ * Da fermo la misura balla di qualche decimo di pixel: nei conti non pesa
+ * (vengono lisciati), ma sullo schermo il cerchio trema e la scia diventa uno
+ * scarabocchio. Il segno e' tirato come da uno spago: finche' la misura sta
+ * dentro lo spago non si muove, oltre la segue a quella distanza. Un filtro
+ * nel tempo avrebbe tolto lo stesso tremolio restando indietro nelle salite
+ * veloci; questo e' indietro al massimo di uno spago.
+ */
+function bilMostra(tr, p) {
+  if (tr.mx == null) { tr.mx = p.x; tr.my = p.y; }
+  if (p.ok) {
+    const z = Math.max(0.8, tr.r * 0.03), dx = p.x - tr.mx, dy = p.y - tr.my, d = Math.hypot(dx, dy);
+    if (d > z) { tr.mx += dx * (1 - z / d); tr.my += dy * (1 - z / d); }
+  }
+  p.mx = tr.mx; p.my = tr.my;
+  return p;
+}
+
 /* ---------------------------------------------------------------- la serie */
 
 /**
@@ -282,7 +302,7 @@ function bilAnalizza(punti, cmPx) {
     let i0 = m, i1 = m;
     while (i0 > a && h[i0] > h[a] + rom * 0.03) i0--;
     while (i1 < b && h[i1] < h[b] - rom * 0.03) i1++;
-    let giu = null;
+    let giu = null, vg = null, ga = null, gb = null;
     if (e >= 2) {
       const c = est[e - 2].i, romG = h[c] - h[a];
       let g = c; while (g < a && h[g] > h[c] - romG / 2) g++;
@@ -290,6 +310,8 @@ function bilAnalizza(punti, cmPx) {
       while (g0 > c && h[g0] < h[c] - romG * 0.03) g0--;
       while (g1 < a && h[g1] > h[a] + romG * 0.03) g1++;
       giu = (g1 - g0) * dt;
+      vg = (h[g0] - h[g1]) / 100 / (giu || dt);
+      ga = t0 + g0 * dt; gb = t0 + g1 * dt;
     }
     let picco = 0;
     for (let i = i0 + 1; i < i1; i++) picco = Math.max(picco, (h[i + 1] - h[i - 1]) / (2 * dt));
@@ -300,10 +322,11 @@ function bilAnalizza(punti, cmPx) {
       const i = Math.round(i0 + (i1 - i0) * q / 15);
       via.push(Math.round((x[i] - x[i0]) * 10), Math.round((h[i] - h[i0]) * 10));   // millimetri
     }
-    reps.push({ ta, tb, rom, su: tb - ta, giu,
+    reps.push({ ta, tb, ga, gb, rom, su: tb - ta, giu, vg,
       v: (h[i1] - h[i0]) / 100 / ((i1 - i0) * dt || dt), picco: picco / 100,
       orz: Math.max(...fetta) - Math.min(...fetta), via,
-      dubbia: buchi.some(([p, q]) => p < tb && q > ta) });
+      dubbia: buchi.some(([p, q]) => p < tb && q > ta),
+      dubbiaGiu: ga != null && buchi.some(([p, q]) => p < gb && q > ga) });
   }
   /* Le salite che non sono ripetizioni: troppo corte (un aggiustamento, una
      ripetizione non chiusa) o, in testa alla serie, molto piu' lunghe delle
@@ -313,7 +336,7 @@ function bilAnalizza(punti, cmPx) {
     const med = reps.map(r => r.rom).sort((a, b) => a - b)[tutte >> 1];
     reps = reps.filter((r, i) => r.rom >= med * 0.55 && !(i === 0 && r.rom > med * 1.6));
   }
-  return { reps, scartate: tutte - reps.length, durata: t1 - t0,
+  return { reps, scartate: tutte - reps.length, durata: t1 - t0, h, t0, dt,
            perso: buchi.reduce((s, [a, b]) => s + b - a, 0) };
 }
 
@@ -338,6 +361,63 @@ function bilCalo(bar) {
   if (!v.length) return null;
   const best = Math.max(...v), ult = v[v.length - 1];
   return { best, ult, n: v.length, calo: v.length > 1 ? (best - ult) / best : null };
+}
+
+/**
+ * Cosa si sa della serie all'istante `t`: e' quello che scrive il riquadro sul
+ * video. Viene tutto dall'analisi gia' fatta, quindi i numeri sono gli stessi
+ * dell'esito. La fase in corso mostra la media **fin li'**, e si ferma sul suo
+ * valore quando finisce.
+ */
+function bilDati(A, t) {
+  const alt = s => A.h[Math.max(0, Math.min(A.h.length - 1, Math.round((s - A.t0) / A.dt)))];
+  const leggi = (da, a, vel, buio) => {
+    let val = null, ora = false;
+    for (const r of A.reps) {
+      if (r[da] == null || r[da] > t) continue;
+      if (t >= r[a]) { val = r[buio] ? null : r[vel]; ora = false; continue; }
+      ora = true;
+      // i primi decimi sono rumore: resta il numero di prima
+      if (r[buio]) val = null;
+      else if (t - r[da] > 0.2) val = Math.abs(alt(t) - alt(r[da])) / 100 / (t - r[da]);
+    }
+    return { val, ora };
+  };
+  const fatte = A.reps.filter(r => r.tb <= t), ult = fatte[fatte.length - 1];
+  const vv = fatte.map(r => r.dubbia ? null : r.v), buone = vv.filter(v => v > 0);
+  return { n: fatte.length, vv, max: Math.max(0, ...A.reps.filter(r => !r.dubbia).map(r => r.v)),
+    giu: leggi('ga', 'gb', 'vg', 'dubbiaGiu'), su: leggi('ta', 'tb', 'v', 'dubbia'),
+    corsa: ult ? ult.rom : null,
+    calo: buone.length > 1 && ult.v > 0 && !ult.dubbia ? 1 - ult.v / Math.max(...buone) : null };
+}
+
+/**
+ * Di quanto l'orologio della ripresa dal vivo e' avanti su quello del file.
+ *
+ * Il registratore parte quando vuole, e non dice quando. I due inseguimenti
+ * pero' guardano lo stesso disco: lo scarto giusto e' quello che fa combaciare
+ * le due altezze. Finche' il disco e' fermo tutti gli scarti vanno bene, e si
+ * torna `null`.
+ */
+function bilScarto(nuovi, prima, r) {
+  const a = nuovi.filter(p => p.ok), b = prima.filter(p => p.ok);
+  if (a.length < 8 || b.length < 8) return null;
+  const yy = a.map(p => p.y);
+  if (Math.max(...yy) - Math.min(...yy) < r * 0.6) return null;
+  const base = prima[0].t - nuovi[0].t;
+  let best = null;
+  for (let q = -0.5; q <= 2; q += 0.02) {
+    let s = 0, n = 0, j = 0;
+    for (const p of a) {
+      const t = p.t + base + q;
+      if (t < b[0].t || t > b[b.length - 1].t) continue;
+      while (j < b.length - 2 && b[j + 1].t < t) j++;
+      const f = (t - b[j].t) / ((b[j + 1].t - b[j].t) || 1);
+      s += Math.abs(b[j].y + (b[j + 1].y - b[j].y) * f - p.y); n++;
+    }
+    if (n >= a.length * 0.6 && (!best || s / n < best.s)) best = { s: s / n, q };
+  }
+  return best && base + best.q;
 }
 
 /* ================================================================ schermata
@@ -631,7 +711,10 @@ function bilParti() {
   const f = bilFoto(c); if (!f) return;
   c.tr = bilSegui(f, c.cerchio.x, c.cerchio.y, c.cerchio.r);
   c.daDove = { x: c.tr.x, y: c.tr.y, t: c.file ? c.video.currentTime : 0 };
-  c.punti = []; c.segue = true; c.fase = 'segue'; c.letto = -1; c.perso = false;
+  // di chi e' l'orologio dei punti: `c.file` non basta, l'esportazione carica
+  // anche la ripresa dal vivo come file
+  c.suFile = !!c.file;
+  c.punti = []; c.scelto = null; c.segue = true; c.fase = 'segue'; c.letto = -1; c.perso = false;
   c.num.hidden = false; c.num.textContent = '0';
   bilComandi();
   const v = c.video;
@@ -672,7 +755,7 @@ function bilGiro(c) {
     if (t > c.letto) {
       c.letto = t;
       const f = bilFoto(c);
-      if (f) { c.punti.push({ t, ...bilPasso(c.tr, f) }); bilAggiorna(c); }
+      if (f) { c.punti.push(bilMostra(c.tr, { t, ...bilPasso(c.tr, f) })); bilAggiorna(c); }
     }
     prenota();
   }
@@ -730,10 +813,88 @@ function bilTratto(g, u, fn, col) {
 function bilScia(g, k, u, tr, punti) {
   const ult = punti[punti.length - 1]?.t ?? 0;
   const pp = punti.filter(p => p.ok && p.t > ult - 6);
-  if (pp.length > 1) bilTratto(g, u, () => pp.forEach((p, i) =>
-    i ? g.lineTo(p.x * k, p.y * k) : g.moveTo(p.x * k, p.y * k)), '#fff');
-  bilTratto(g, u, () => g.arc(tr.x * k, tr.y * k, tr.r * k, 0, 7), tr.persi ? '#F2C33C' : '#6FC8AA');
+  // curva per i punti di mezzo: coi segmenti ogni fotogramma era uno spigolo
+  if (pp.length > 1) bilTratto(g, u, () => {
+    g.moveTo(pp[0].mx * k, pp[0].my * k);
+    for (let i = 1; i < pp.length; i++) {
+      const a = pp[i - 1], b = pp[i];
+      g.quadraticCurveTo(a.mx * k, a.my * k, (a.mx + b.mx) / 2 * k, (a.my + b.my) / 2 * k);
+    }
+    g.lineTo(tr.mx * k, tr.my * k);
+  }, '#fff');
+  bilTratto(g, u, () => g.arc((tr.mx ?? tr.x) * k, (tr.my ?? tr.y) * k, tr.r * k, 0, 7),
+    tr.persi ? '#F2C33C' : '#6FC8AA');
 }
+/* ------------------------------------------------- il riquadro sul video */
+const BIL_RIQ = { w: 168, h: 152 };       // in trecentosessantesimi del lato corto
+
+/**
+ * In che angolo sta il riquadro: quello dove il disco passa meno. Il quarto
+ * angolo, in basso a destra, e' della firma.
+ */
+function bilAngolo(punti, k, W, H, r, w, h, m) {
+  let best = null;
+  for (const [x, y] of [[m, m], [W - m - w, m], [m, H - m - h]]) {
+    const n = punti.filter(p => p.ok && p.x * k > x - r && p.x * k < x + w + r
+      && p.y * k > y - r && p.y * k < y + h + r).length;
+    if (!best || n < best.n) best = { x, y, n };
+  }
+  return best;
+}
+
+/** Il riquadro: ripetizioni, velocita' in discesa e in salita, corsa e calo. */
+function bilRiquadro(g, x, y, u, d, titolo) {
+  const { w, h } = BIL_RIQ, F = '-apple-system, "Segoe UI", Roboto, sans-serif';
+  const num = (v, dec, un) => v == null ? '–' : nf(v, dec) + ' ' + un;
+  g.save();
+  g.translate(x, y); g.scale(u, u);
+  const sf = g.createLinearGradient(0, 0, w * .5, h);
+  sf.addColorStop(0, 'rgba(18,89,74,.8)'); sf.addColorStop(1, 'rgba(0,0,0,.72)');
+  g.beginPath(); g.roundRect(0, 0, w, h, 14);
+  g.fillStyle = sf; g.fill();
+  g.strokeStyle = '#6FC8AA'; g.lineWidth = 1.5; g.stroke();
+  g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+
+  g.font = `700 34px ${F}`;
+  g.fillText(d.n, 12, 37);
+  const dx = 12 + g.measureText(d.n).width + 8;
+  g.font = `600 12px ${F}`;
+  g.fillText(d.n === 1 ? 'ripetizione' : 'ripetizioni', dx, titolo ? 23 : 36);
+  if (titolo) {
+    g.font = `400 11px ${F}`;
+    let t = titolo;
+    // si accorcia il nome, non il carico
+    const [nome, kg] = titolo.split(' · '), coda = kg ? ' · ' + kg : '';
+    for (let n = nome.length; n > 2 && g.measureText(t).width > w - dx - 8; n--) t = nome.slice(0, n).trim() + '…' + coda;
+    g.fillText(t, dx, 37);
+  }
+  const righe = [
+    ['Discesa', num(d.giu.val, 2, 'm/s'), d.giu.ora], ['Salita', num(d.su.val, 2, 'm/s'), d.su.ora],
+    ['Corsa', num(d.corsa, 0, 'cm')],
+    ['Dalla più rapida', d.calo == null ? '–' : d.calo < .005 ? '0%' : '−' + nf(d.calo * 100) + '%']];
+  righe.forEach(([l, v, ora], i) => {
+    const yy = 59 + i * 17;
+    // la fase in corso: una riga piena sotto, il resto sta fermo
+    if (ora) { g.fillStyle = 'rgba(111,200,170,.38)'; g.beginPath(); g.roundRect(6, yy - 12.5, w - 12, 16.5, 5); g.fill(); g.fillStyle = '#fff'; }
+    g.textAlign = 'left'; g.font = `400 12px ${F}`; g.fillText(l, 12, yy);
+    g.textAlign = 'right'; g.font = `700 12.5px ${F}`; g.fillText(v, w - 12, yy);
+  });
+  /* una barra per ripetizione: quanto erano rapide, una accanto all'altra */
+  const n = Math.max(6, d.vv.length), passo = (w - 24) / n, la = Math.min(passo - 2, 16);
+  d.vv.forEach((v, i) => {
+    const a = v ? Math.max(2, 20 * v / (d.max || 1)) : 2;
+    g.globalAlpha = i === d.vv.length - 1 ? 1 : .55;
+    g.beginPath(); g.roundRect(12 + i * passo, h - 10 - a, la, a, 2); g.fill();
+  });
+  g.restore();
+}
+
+/** Esercizio e carico da scrivere nel riquadro, se si sanno. */
+function bilTitolo(c) {
+  const { ex, kg } = c.scelto?.() || c;
+  return ex ? (esercizio(ex)?.nome || '') + (kg > 0 ? ` · ${nf(kg, kg % 1 ? 1 : 0)} kg` : '') : '';
+}
+
 function bilDisegna() {
   const c = bil; if (!c || !c.ov.width) return;
   const g = c.ov.getContext('2d'), k = c.ov.width / (c.cv.width || 1);
@@ -920,15 +1081,16 @@ function bilEsito() {
     w.append(b);
   } else w.append(bilSalva(c, n, bar));
 
-  const b = el('button', 'btn wide', 'Prepara il video con la traiettoria');
+  const b = el('button', 'btn wide', 'Prepara il video con i dati sopra');
   b.style.marginTop = '8px';
   /* Due tocchi e non uno: scriverlo dura quanto la serie, e dopo mezzo minuto
      iOS non considera piu' buono il tocco che l'aveva chiesto. */
   b.onclick = async () => {
-    if (c.pronto) return bilConsegna(c.pronto);
+    const tit = bilTitolo(c);
+    if (c.pronto && c.titolo === tit) return bilConsegna(c.pronto);
     const blob = await bilEsporta();
     if (!blob || bil !== c) return;
-    c.pronto = blob;
+    c.pronto = blob; c.titolo = tit;
     b.textContent = 'Condividi il video'; b.classList.add('pri');
     b.scrollIntoView({ block: 'center' });
   };
@@ -941,7 +1103,7 @@ const bilConsegna = blob => logoConsegna(blob,
   `serie-${today()}.${/webm/.test(blob.type) ? 'webm' : /quicktime/.test(blob.type) ? 'mov' : 'mp4'}`);
 
 /**
- * Il video con sopra la scia del disco, il conto e la firma.
+ * Il video con sopra la scia del disco, il riquadro dei dati e la firma.
  *
  * Si rimanda da capo e si **insegue di nuovo**, con lo stesso modello toccato
  * la prima volta: dal vivo l'orologio della fotocamera e quello del file
@@ -980,20 +1142,21 @@ async function bilEsporta() {
     const s = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)), pari = n => 2 * Math.round(n * s / 2);
     const W = tele.width = pari(v.videoWidth), H = tele.height = pari(v.videoHeight);
     const g = tele.getContext('2d'), k = W / c.cv.width, u = Math.min(W, H) / 360;
-    const tr = { ...c.tr, ...via, vx: 0, vy: 0, persi: 0, vivo: c.tr.base.slice() }, punti = [];
-    let conto = 0;
+    const tr = { ...c.tr, ...via, vx: 0, vy: 0, persi: 0, vivo: c.tr.base.slice(), mx: null }, punti = [];
+    const bw = BIL_RIQ.w * u, bh = BIL_RIQ.h * u, dove = bilAngolo(c.punti, k, W, H, tr.r * k, bw, bh, 12 * u);
+    const titolo = bilTitolo(c);
+    let scarto = c.suFile ? 0 : c.punti[0].t - via.t, trovati = 0;
     const uno = t => {
       const f = bilFoto(c);
-      if (f) punti.push({ t, ...bilPasso(tr, f) });
-      if (punti.length % 6 === 0) conto = bilAnalizza(punti, c.disco / (2 * tr.r)).reps.length;
+      if (f) punti.push(bilMostra(tr, { t, ...bilPasso(tr, f) }));
+      // dal vivo gli orologi si allineano appena il disco si muove, e poi basta
+      if (!c.suFile && trovati < 6 && punti.length % 10 === 0) {
+        const q = bilScarto(punti, c.punti, tr.r);
+        if (q != null) { scarto = q; trovati++; }
+      }
       g.drawImage(v, 0, 0, W, H);
       bilScia(g, k, u, tr, punti);
-      g.save();
-      g.font = `700 ${Math.round(64 * u)}px -apple-system, "Segoe UI", Roboto, sans-serif`;
-      g.textAlign = 'right'; g.textBaseline = 'top'; g.fillStyle = '#fff';
-      g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 10 * u;
-      g.fillText(conto, W - 14 * u, 12 * u);
-      g.restore();
+      bilRiquadro(g, dove.x, dove.y, u, bilDati(c.A, t + scarto), titolo);
       logoFirma(g, W, H);
     };
     uno(via.t);                            // Safari vuole la tela gia' disegnata
@@ -1061,6 +1224,7 @@ function bilSalva(c, n, bar) {
     voci.map(e => ({ v: e.id, lab: e.nome, sub: e.attrezzo })), ex,
     v => { ex = v; if (!iKg.value) iKg.value = kgDi(v); }, 'Cerca un esercizio…'));
   b.append(scelta, g);
+  c.scelto = () => ({ ex, kg: parseNum(iKg.value) });      // per il riquadro sul video
   const ok = el('button', 'btn wide pri', 'Salva la serie');
   ok.onclick = () => {
     const reps = parseNum(iRp.value);

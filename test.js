@@ -765,6 +765,23 @@ function casiBilanciere() {
   verifica('bilanciere: la velocita\' di ognuna entro il 6%', A.reps.every((r, i) => vicino(r.v, vel[i], vel[i] * .06)), A.reps.map(r => nf(r.v, 3)).join(' '));
   verifica('bilanciere: la corsa entro 1,5 cm', A.reps.every(r => vicino(r.rom, 50, 1.5)), A.reps.map(r => nf(r.rom, 1)).join(' '));
   verifica('bilanciere: tre centimetri di scarto sono tre', A.reps.every(r => vicino(r.orz, 3, 1)), A.reps.map(r => nf(r.orz, 1)).join(' '));
+  verifica('bilanciere: la discesa, 50 cm in un secondo, entro il 6%', A.reps.every(r => vicino(r.vg, .5, .03)), A.reps.map(r => nf(r.vg, 3)).join(' '));
+  const r1 = A.reps[1], meta = bilDati(A, (r1.ta + r1.tb) / 2), fine = bilDati(A, A.t0 + A.durata);
+  verifica('riquadro: a meta\' della seconda salita ne ha contata una', meta.n === 1 && meta.su.ora && !meta.giu.ora, JSON.stringify([meta.n, meta.su, meta.giu]));
+  verifica('riquadro: la media fin li\' e\' quella della salita', vicino(meta.su.val, vel[1], .05), meta.su.val);
+  verifica('riquadro: alla fine dice i numeri dell\'esito', fine.n === 4 && !fine.su.ora && fine.su.val === A.reps[3].v
+    && vicino(fine.calo, .5, .05) && fine.vv.length === 4, JSON.stringify([fine.n, fine.su, fine.calo]));
+  const inizio = bilDati(A, A.t0);
+  verifica('riquadro: prima di cominciare non inventa numeri', !inizio.n && inizio.su.val === null && inizio.giu.val === null && inizio.corsa === null && inizio.calo === null);
+  /* il segno sullo schermo: fermo quando il disco e' fermo, e mai indietro */
+  const tm = { r: 32 }, segni = Array.from({ length: 40 }, (_, i) =>
+    bilMostra(tm, { ok: true, x: 100 + (i % 2 ? .4 : -.4), y: 200 + (i % 3 - 1) * .4 }));
+  verifica('bilanciere: da fermo il cerchio non trema', segni.slice(6).every(p => p.mx === segni[6].mx && p.my === segni[6].my));
+  const via = Array.from({ length: 20 }, (_, i) => bilMostra(tm, { ok: true, x: 100, y: 200 - i * 12 }));
+  verifica('bilanciere: in salita il cerchio resta sul disco', via.every(p => Math.hypot(p.mx - p.x, p.my - p.y) < 1.01));
+  /* dal vivo: il file comincia 0,4 s dopo il primo punto, con un altro orologio */
+  const onda = (da, t0) => Array.from({ length: 90 }, (_, i) => ({ t: t0 + i / 30, ok: true, x: 0, y: 60 * Math.sin((da + i / 30) * 2) }));
+  verifica('bilanciere: i due orologi si ritrovano', vicino(bilScarto(onda(.4, 0), onda(0, 500), 32), 500.4, .03), bilScarto(onda(.4, 0), onda(0, 500), 32));
   const bar = bilRiassunto(A, 45);
   verifica('bilanciere: l\'ultima e\' la meta\' piu\' lenta', vicino(bilCalo(bar).calo, .5, .05), bilCalo(bar).calo);
   verifica('bilanciere: quello che si salva e\' piccolo', JSON.stringify(bar).length < 1000, JSON.stringify(bar).length);

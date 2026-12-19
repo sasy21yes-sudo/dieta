@@ -134,7 +134,10 @@ test.html / test.js   controlli fissi
   quello del fotogramma (`mediaTime`/`captureTime`), mai l'orologio del codice.
   Un vuoto oltre 0,3 s rende la ripetizione `dubbia`: si conta, ma senza
   velocita'. Il calo di velocita' non si traduce in RIR. Si salva solo il
-  riassunto, dentro la serie (`serie.bar`); il video mai.
+  riassunto, dentro la serie (`serie.bar`); il video mai. Il cerchio a schermo
+  e' `bilMostra()` (`mx`, `my`), i conti usano `x`, `y`: mai misurare sul
+  segno lisciato. Il riquadro del video esportato (`bilRiquadro()`) scrive
+  i numeri dell'analisi gia' fatta (`bilDati()`), non ne rifa' una sua.
 - **Il peso** si legge sulla tendenza (`trendW`, pesate anomale escluse con
   mediana e MAD), mai sulla pesata del giorno. Il dispendio è un filtro di
   Kalman sul bilancio introito/peso.

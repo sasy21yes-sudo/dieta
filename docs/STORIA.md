@@ -6864,3 +6864,24 @@ elenco, conteggio in Gym — e resta dove si legge. Esce anche dal programma:
 seguire una scheda che non si vede vorrebbe dire trovarsela in calendario senza
 sapere da dove viene. Ripristinarla non la rimette nei suoi giorni, che nel
 frattempo possono essere di un'altra.
+
+### Il video del bilanciere: cerchio fermo, firma al suo posto, riquadro
+
+**Il cerchio tremava.** La misura da fermo balla di qualche decimo di pixel:
+nei conti viene lisciata, a schermo no. Ora si disegna un punto tirato da uno
+spago (`bilMostra()`): su un video vero il tremolio da fermo e' sceso a un
+terzo, con un ritardo massimo di un pixel. Un filtro nel tempo restava
+indietro di piu' proprio nelle salite veloci.
+
+**La firma bucava l'esito.** `.logo-m` ha `z-index: 3` e il riquadro del video
+non faceva da contesto, quindi la firma stava sopra tutto quello che veniva
+dopo. `isolation: isolate` su `.camf-v` la tiene dentro.
+
+**Il riquadro sul video** prende l'angolo dove il disco passa meno, mai quello
+della firma, e contiene anche il conto, che prima era una cifra a parte. I
+numeri sono quelli dell'esito: rifacendo l'analisi durante l'esportazione
+bastava un fotogramma saltato e il video diceva 0,41 dove la tabella diceva
+0,42. Dal vivo il registratore non dice quando parte: `bilScarto()` trova lo
+scarto facendo combaciare le due altezze del disco. `c.suFile` dice di chi e'
+l'orologio dei punti, perche' l'esportazione carica come file anche la ripresa
+dal vivo e `c.file` a quel punto mente.
