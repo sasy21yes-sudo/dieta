@@ -931,6 +931,96 @@ function casiProfilo() {
   verifica('chi sei: c\'è il riepilogo e non più le foto dei progressi', !!v.querySelector('.rie') && !/Come ti vedi cambiare/.test(v.textContent));
 }
 
+/** La community: cosa esce dal telefono, e cosa non deve uscire mai. */
+async function casiSociale() {
+  const ieri = addDays(today(), -1), ex = catalogo().slice(0, 2).map(x => x.id);
+  const punti = Array.from({ length: 200 }, (_, i) => [41.9 + i * .0002, 12.5 + Math.sin(i / 20) * .002, i]);
+  const semina = () => stato({ log: { [today()]: { pasti: {}, extra: [], peso: 71.4, misure: { vita: 83.7 } } },
+    palestra: { schede: [{ id: 'a', nome: 'Spinta', esercizi: ex.map(e => ({ ex: e, serie: 3, reps: 8 })) }, { id: 'b', nome: 'Gambe', esercizi: [] }],
+      sessioni: { [ieri]: { scheda: 'a', serie: ex.map(e => ({ ex: e, kg: 61.5, reps: 8, rir: 2 })) } },
+      cardio: { [ieri]: [{ id: 'c', tipo: 'corsa', durata_s: 1800, distanza_m: 5000, punti }] } } });
+  semina(); delete S.sociale; P();
+
+  verifica('privacy: si parte da "Solo io"', Object.values(SOC().privacy).every(x => x === 'io' || x === false));
+  Object.assign(SOC(), { instagram: 'prova.ok' });
+  const z = await socPezzi();
+  verifica('privacy: senza scelte non parte niente', !Object.keys(z.tutti).length && !Object.keys(z.amici).length, JSON.stringify(z));
+  Object.assign(SOC().privacy, { instagram: 'amici', allenamenti: 'tutti', traguardi: 'amici' });
+  const y = await socPezzi(), tutto = JSON.stringify(y);
+  verifica('privacy: ognuno vede solo la sua parte', y.amici.instagram === 'prova.ok' && !y.tutti.instagram && y.tutti.allenamenti === 1 && y.amici.allenamenti === undefined, tutto);
+  verifica('privacy: peso e vita non ci sono', !/71[.,]4|83[.,]7/.test(tutto));
+
+  const s0 = socDaSeduta(ieri), s1 = socDaSeduta(ieri, { ...SOC().privacy, carichi: true });
+  verifica('post: i chili solo se lo dici', !/61[.,]5|984|kg/.test(JSON.stringify(s0)) && s1.dati.numeri[1].l === 'kg sollevati', JSON.stringify(s0));
+  const c0 = socDaCardio(ieri, cardioDi(ieri)[0]), c1 = socDaCardio(ieri, cardioDi(ieri)[0], { mappa: true });
+  verifica('post: il percorso solo se lo dici, e senza coordinate', !c0.dati.forma && c1.dati.forma.length > 3 && !/41\.9|12\.5/.test(JSON.stringify(c1))
+    && c1.dati.forma.flat().every(n => n >= 0 && n <= 1000 && Number.isInteger(n)));
+  // 200 punti da 22 metri: i 200 metri alle estremita' sono 9-10 punti per parte
+  const f = socForma(punti, 200, 999);
+  verifica('post: via i primi e gli ultimi 200 metri', f.length < 185 && f.length > 175, f.length);
+  verifica('post: un giro sotto casa non ha percorso', socForma(punti.slice(0, 8)) === null && socForma([]) === null);
+
+  const p = socProposte();
+  verifica('feed: propone la seduta e la corsa di ieri', p.map(x => x.rif).sort().join() === `cardio:c,gym:${ieri}`, p.map(x => x.rif).join());
+  SOC().scartati = [`gym:${ieri}`]; SOC().post = [{ id: 'x', rif: 'cardio:c', tipo: 'cardio', dati: c0.dati, testo: '<img src=x onerror=alert(1)>', chi: 'io', quando: Date.now() }];
+  verifica('feed: non ripropone quello gia\' fatto o scartato', socProposte().length === 0);
+  const v = document.createElement('div'); viewFeed(v);
+  verifica('feed: un testo scritto da altri resta testo', !v.querySelector('img[src="x"]') && v.textContent.includes('<img src=x'));
+  verifica('feed: a community chiusa niente tasti che non funzionano', !v.querySelector('[aria-label="Mi piace"],[aria-label="Commenti"],[aria-label="Avvisi"]'));
+  const mio = { id: 'x', sid: 's', quando: 2, autore: { io: true } }, suo = { id: 'q', quando: 3, autore: {} };
+  verifica('feed: un post pubblicato non compare due volte', socUnisciFeed([{ id: 'x', quando: 2 }, { id: 'z', quando: 1 }], [mio, suo]).map(q => q.id).join() === 'q,x,z');
+
+  for (const [x, ok] of [['https://www.instagram.com/mario.rossi/?hl=it', 'mario.rossi'], ['@mario_r', 'mario_r'], ['mario rossi', ''], ['"><b>', ''], ['', '']])
+    verifica('instagram: ' + JSON.stringify(x), socInstagram(x) === ok, socInstagram(x));
+  const pacco = socPaccoScheda('a');
+  verifica('scambio: una scheda sola, e nessun diario', pacco.parti.schede.schede.length === 1 && !pacco.parti.dieta && !/61[.,]5|71[.,]4/.test(JSON.stringify(pacco)));
+  const brutto = retePulisci(JSON.parse('{"__proto__":{"a":1},"nome":"<img src=x>","l":[{"constructor":"x","v":2}]}'));
+  verifica('scambio: via tag e chiavi pericolose', brutto.nome === 'img src=x' && Object.keys(brutto).join() === 'nome,l' && Object.keys(brutto.l[0]).join() === 'v');
+
+  for (const piano of [true, false]) {
+    if (!piano) { delete S.sociale; stato({ settings: { pianoBase: 'vuoto', moduli: { piano: false, hyrox: false } } }); P(); }
+    const w = document.createElement('div');
+    for (const fn of [viewFeed, viewAmici, viewProfilo, viewPrivacy]) fn(w);
+    sheetManda(); sheetProfiloPubblico();
+    verifica('community: le schermate reggono ' + (piano ? 'coi dati' : 'da zero'), w.textContent.includes('Non si condividono mai') && !/undefined|null|NaN/.test(w.textContent), (w.textContent.match(/.{20}(undefined|null|NaN).{20}/) || [])[0]);
+  }
+  closeSheet(); delete S.sociale;
+
+  // la demo: si prova tutto, e dei dati veri non cambia niente
+  semina(); P(); delete S.sociale; SOC().post = [{ id: 'vero', tipo: 'testo', testo: 'mio', dati: {}, chi: 'io', quando: 1 }];
+  viewFeed(document.createElement('div')); await socPezzi();   // i campi vuoti nascono al primo disegno
+  const prima = JSON.stringify(S);
+  demoEntra();
+  await socCarica(reteConto());
+  verifica('demo: amici finti nel feed, e non chi non e\' amico', _feed.post.length === 3 && !_feed.post.some(q => q.autore.id === 'luca'));
+  await sheetPubblica(socDaSeduta(ieri)); document.querySelector('#sheet-body .btn.pri').click(); await new Promise(r => setTimeout(r, 50));
+  verifica('demo: un post si pubblica', SOC().post[0].inviato && _demo.post.some(q => q.autore === 'io'));
+  await rete('PUT', '/post/d1/piace'); await rete('POST', '/post/d1/commenti', { testo: 'ciao' });
+  const d1 = await rete('GET', '/post/d1');
+  verifica('demo: mi piace e commento', d1.mio && d1.piace === 2 && d1.elenco.length === 2 && d1.elenco[1].togli);
+  const lu = await rete('GET', '/utente/giulia'), st = await rete('GET', '/utente/luca');
+  verifica('demo: un estraneo mostra meno di un amico', lu.instagram && lu.allenamenti && st.allenamenti === undefined && st.rapporto === 'nessuno');
+  const iv = (await rete('GET', '/invii/i1')).contenuto;
+  sheetCaricaScambio(retePulisci(iv)); const nS = schede().length;
+  verifica('demo: gli esercizi della scheda ricevuta esistono', iv.parti.schede.schede[0].esercizi.every(e => catalogo().some(x => x.id === e.ex)));
+  [...document.querySelectorAll('#sheet-body .btn')].find(b => b.textContent === 'Aggiungi al mio piano').click();
+  verifica('demo: la scheda ricevuta non entra nel piano', schede().length === nS);
+  await rete('POST', '/blocchi/giulia');
+  verifica('demo: chi blocchi sparisce', !(await rete('GET', '/feed')).post.some(q => q.autore.id === 'giulia') && !(await rete('GET', '/invii')).invii.length);
+  const rg = document.createElement('div'); demoRiga(rg); for (const fn of [viewFeed, viewAmici, viewProfilo, viewPrivacy]) fn(rg);
+  verifica('demo: si vede che e\' una demo', rg.textContent.startsWith('Demo') && !/undefined|null|NaN/.test(rg.textContent));
+  demoEsci();
+  verifica('demo: uscendo i dati veri sono quelli di prima', JSON.stringify(S) === prima && !reteAccesa() && SOC().post.length === 1);
+  delete S.sociale;
+
+  // il Diario dentro Oggi
+  stato({});
+  const t = document.createElement('div'); viewOggi(t); viewDiario(t);
+  verifica('oggi: pasti e diario sono due viste', [...t.querySelectorAll('.seg[aria-label="Vista della giornata"]')].map(g => g.querySelector('[aria-pressed=true]').textContent).join() === 'Pasti,Diario');
+  verifica('barra: cinque voci, e ognuna ha la sua schermata', document.querySelectorAll('#tabbar a').length === 5
+    && [...document.querySelectorAll('#tabbar a')].every(a => ROUTES[a.dataset.tab]) && Object.keys(VOCE).every(k => ROUTES[k]));
+}
+
 /** Le schede archiviate: via dagli elenchi, non dallo storico. */
 function casiArchivio() {
   const riga = { ex: catalogo()[0].id, serie: 3, reps: 8 }, ieri = addDays(today(), -1);
@@ -1025,7 +1115,7 @@ function casiCorpoVero() {
   const out = document.getElementById('esito');
   try {
     await caricaApp();
-    for (const f of [casiMese, casiPrevisione, casiAttivita, casiMisure, casiDiario, casiScarico, casiCalendario, casiSpunti, casiPrevisioni, casiTarget, casiGeneraSettimana, casiLeve, casiAllinea, casiMicro, casiRango, casiComposizione, casiBilanciere, casiLogo, casiProfilo, casiArchivio, casiCorpoVero, casiVuoto]) {
+    for (const f of [casiMese, casiPrevisione, casiAttivita, casiMisure, casiDiario, casiScarico, casiCalendario, casiSpunti, casiPrevisioni, casiTarget, casiGeneraSettimana, casiLeve, casiAllinea, casiMicro, casiRango, casiComposizione, casiBilanciere, casiLogo, casiProfilo, casiArchivio, casiSociale, casiCorpoVero, casiVuoto]) {
       try { await f(); } catch (e) { verifica(f.name + ' non deve lanciare', false, e.message); }
     }
   } catch (e) {

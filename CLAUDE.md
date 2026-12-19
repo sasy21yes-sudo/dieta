@@ -6,8 +6,9 @@ Fino a dicembre 2026 si chiamava **Dieta**, e dentro resta cosi': chiavi
 **Non rinominarli**: si perderebbero dati, backup e installazioni.
 
 App web installabile su iPhone da Safari ("Aggiungi alla schermata Home"), senza
-App Store. **Nessun build step, nessuna dipendenza, nessun backend**: vanilla JS,
-un service worker, GitHub Pages da `main`.
+App Store. **Nessun build step, nessuna dipendenza**: vanilla JS, un service
+worker, GitHub Pages da `main`. Il solo server e' quello della community
+(`server/`), ed e' facoltativo: **l'app deve funzionare tutta anche senza**.
 
 Questo file contiene **regole e vincoli**. Il perché di ogni scelta — con il
 difetto che l'ha fatta nascere e le misure fatte — sta in
@@ -72,6 +73,11 @@ micro.js     micronutrienti: conto, copertura, etichette (data/micro.json)
 profilo.js   chi sei: foto nella cornice del rango, scala, badge
 rango.js     punti, rango e classifica delle proprie settimane
 calcoli.js   i conti che nascono dalla composizione, in Corpo
+rete.js      la linea col server: `RETE_URL` vuoto = community spenta
+demo.js      la demo della community: server e persone finti, in memoria
+sociale.js   privacy, post, feed, mi piace, commenti, immagine da condividere
+amici.js     profilo pubblico, Instagram, amici, invio di schede e piani
+server/      Worker + D1, schema, controlli (`node server/prova.mjs`), LEGGIMI
 sfide.js / timer.js / salute.js / cerca.js / confronto.js
 data/        dieta.json (dominio), palestra.json, sfide.json, corpo.json, fisici.json, micro.json
 test.html / test.js   controlli fissi
@@ -226,6 +232,33 @@ test.html / test.js   controlli fissi
   sempre da `bmrDi()`.
 - Periodo di Andamento scritto solo da `periodoAndamento()`.
 
+## La community
+
+- **La privacy parte da "Solo io" su tutto** (`SOC().privacy`), e quello che e'
+  solo tuo **non viene spedito**: `socPezzi()` e' l'unico punto che decide cosa
+  parte del profilo.
+- **Mai condivisi, e senza interruttore**: peso, misure, foto dei progressi,
+  calorie e diario, sonno, ciclo, dolori. I chili sollevati e il percorso
+  partono solo se lo si sceglie. Del GPS parte la forma (`socForma()`, 0–1000,
+  senza i primi e gli ultimi 200 m), mai una coordinata.
+- **Niente si pubblica da solo**: `socProposte()` propone, l'utente condivide.
+- Le regole di chi vede cosa stanno **nel server**, che l'app si puo' aggirare;
+  un campo nuovo in un post va aggiunto a `datiPost()` o `pezzo()` in
+  `worker.mjs`, altrimenti viene scartato. Ogni regola nuova ha il suo caso in
+  `server/prova.mjs`.
+- Testi scritti da altri: sempre `esc()` o `textContent`. Schede e piani
+  ricevuti passano da `retePulisci()` e poi da `sheetCaricaScambio()`, che
+  mostra cosa c'e' dentro prima di toccare il piano.
+- L'account e' una chiave casuale in `S.sociale.conto` (finisce nel backup):
+  niente email ne' password. Bloccare, segnalare, scaricare i propri dati ed
+  eliminare l'account restano sempre raggiungibili.
+- A community spenta non si mostrano comandi che non possono funzionare.
+- **La demo** (`demo.js`) risponde alle stesse vie di `worker.mjs` con le stesse
+  forme: una via nuova si aggiunge in tutti e due. Vive in `_demo`, mai in `S`;
+  chi legge lo stato sociale passa da `SOC()`, mai da `S.sociale`. Si vede
+  sempre che e' una demo (`demoRiga()`), e una scheda ricevuta li' non entra nel
+  piano.
+
 ## Interfaccia
 
 **Il design segue le Human Interface Guidelines di Apple**, lette dalla fonte
@@ -276,6 +309,9 @@ c'e' gia' due dita sotto si toglie.
 - Avvisi in una riga con l'azione come bottone di testo, cursori per le scale,
   date scritte per esteso (`dataEstesa()`), giorni con la sola iniziale
   maiuscola (`capIniziale()`).
+- La barra ha **cinque voci al massimo** (HIG): Oggi, Feed, Corpo, Gym,
+  Andamento. Il Diario e' la seconda vista di Oggi (`segGiorno()`), e le
+  schermate figlie tengono accesa la loro voce con `VOCE`.
 - Oggi: il conto del giorno subito sotto il giorno, poi gli avvisi e gli
   spunti; la sfida in fondo. Andamento ha tre viste: Il mese (con sotto "Da
   tenere d'occhio", i micronutrienti e la costanza col rango), Grafici, Revisione. La Sintesi non c'e'
@@ -343,5 +379,7 @@ alimenti scritti da un modello passano da `aiNomeAlimento()`.
    STORIA.md, "Una ricetta intera nella giornata")
 5. Un giro per togliere testo dalle carte fuori da Oggi, Diario, Piano, Corpo
    e Andamento, e uniformare i titoli delle carte (h3 contro h2.sec)
-6. Il mese e la Revisione si sovrappongono ancora in parte: valutare se la
+6. Community: accendere il server (`server/LEGGIMI.md`), informativa e termini,
+   una schermata per le segnalazioni
+7. Il mese e la Revisione si sovrappongono ancora in parte: valutare se la
    revisione debba partire dal mese invece di ripeterne il verdetto

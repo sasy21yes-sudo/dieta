@@ -1,0 +1,15 @@
+name = "breek"
+main = "worker.mjs"
+compatibility_date = "2026-06-01"
+
+[vars]
+# da dove l'app puo' parlare col server
+ORIGINI = "https://sasy21yes-sudo.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "breek"
+database_id = "da-riempire-con-wrangler-d1-create"
+
+[triggers]
+crons = ["0 3 * * *"]

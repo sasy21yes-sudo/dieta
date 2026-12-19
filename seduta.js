@@ -1286,7 +1286,9 @@ function sheetResoconto(k) {
   });
   w.append(c);
 
+  w.append(socBottone(pr => socDaSeduta(k, pr)));
   const mod = el('button', 'btn wide', 'Aggiungi o togli serie');
+  mod.style.marginTop = '8px';
   mod.onclick = () => sheetLibero(k);
   w.append(mod);
 

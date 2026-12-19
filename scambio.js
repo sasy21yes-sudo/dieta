@@ -329,6 +329,7 @@ function sheetCaricaScambio(f) {
   const ok = el('button', 'btn wide pri', 'Aggiungi al mio piano');
   ok.style.marginTop = '14px';
   ok.onclick = () => {
+    if (f.demo) { closeSheet(); toast('È la demo: il tuo piano non cambia'); return; }
     let n = 0;
     for (const [t, d] of parti) n += SCAMBIO_PARTI[t].applica(d, opz);
     save();

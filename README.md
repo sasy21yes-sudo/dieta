@@ -18,9 +18,10 @@ Con GitHub Pages su un repo pubblico, **chiunque abbia l'URL può leggere
 `data/dieta.json`**, che contiene nome, età, altezza, peso di partenza, misure
 corporee di riferimento e il piano alimentare.
 
-Quello che **non** esce mai dal telefono è il diario quotidiano — pesate, misure,
-integratori, allenamenti: sta in `localStorage` e non viene mai inviato da nessuna
-parte, perché non c'è nessun server a cui inviarlo.
+Quello che **non** esce mai dal telefono è il diario quotidiano: pesate, misure,
+calorie, integratori stanno in `localStorage`. Un allenamento o un traguardo esce
+solo se lo condividi tu dal Feed, e solo quando il server della community è acceso
+(`server/LEGGIMI.md`): oggi è spento.
 
 Se la cosa dà fastidio, le alternative sono un repo privato con GitHub Pages
 (serve un piano a pagamento) oppure Cloudflare Pages / Netlify, che pubblicano

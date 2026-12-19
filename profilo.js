@@ -239,6 +239,7 @@ function sheetBadgeUno(id) {
   w.append(badgeMedaglia(t, 112), el('h2', 'sec', esc(t.n)), el('p', 'muted', esc(t.d)));
   if (t.preso) {
     if (t.quando) w.append(el('p', 'q', `Preso ${esc(dataEstesa(t.quando))}`));
+    w.append(socBottone(() => socDaBadge(t)));
     const c = badgeVetrina().some(x => x.id === id);
     const b = el('button', 'btn wide' + (c ? '' : ' pri'), c ? 'Togli dalla vetrina' : 'Metti in mostra');
     b.onclick = () => { badgeMostra(id, !c); route(); sheetBadge(); };
@@ -286,7 +287,7 @@ function cardRiepilogo(k = today()) {
   p.append(icona('fotocamera', { size: 17 }));
   f.append(p);
   f.onclick = sheetFotoProfilo;
-  c.append(f, el('div', 'rie-n', esc(D.profilo.nome)));
+  c.append(f, el('div', 'rie-n', esc(D.profilo.nome)), socRigaInstagram());
 
   const g = el('button', 'rie-r', `<b>${r.ok ? r.nome : 'Ancora nessun rango'}</b><span class="go" aria-hidden="true">›</span>`);
   g.onclick = () => sheetScala(k);

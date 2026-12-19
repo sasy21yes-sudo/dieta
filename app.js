@@ -1416,13 +1416,15 @@ function cardConsiglio(k) {
 
 /* --------------------------------------------------------------- router */
 const ROUTES = { oggi: viewOggi, diario: viewDiario, corpo: viewCorpo,
+                 feed: viewFeed, profilo: viewProfilo, amici: viewAmici, privacy: viewPrivacy,
                  palestra: viewPalestra, andamento: viewAndamento,
                  spesa: viewSpesa, dispensa: viewDispensa,
                  prodotti: viewProdotti, foto: viewFoto,
                  piano: viewPiano, hyrox: viewHyrox, benvenuto: viewBenvenuto,
                  importa: viewImporta, salute: viewSalute,
                  previsioni: viewPrevisioni };
-const TITLES = { oggi: 'Oggi', diario: 'Diario', corpo: 'Corpo',
+const TITLES = { oggi: 'Oggi', diario: 'Oggi', corpo: 'Corpo',
+                 feed: 'Feed', profilo: 'Profilo', amici: 'Amici', privacy: 'Privacy',
                  palestra: 'Palestra', dati: 'Dati', analisi: 'Analisi',
                  andamento: 'Andamento',
                  spesa: 'Spesa', dispensa: 'Dispensa',
@@ -1430,6 +1432,10 @@ const TITLES = { oggi: 'Oggi', diario: 'Diario', corpo: 'Corpo',
                  piano: 'Piano', hyrox: 'Road to HYROX', benvenuto: 'Benvenuto',
                  revisione: 'La settimana', importa: 'Importo da Salute',
                  salute: 'Dati dal telefono', previsioni: 'Dove stai andando' };
+
+/* Le schermate dentro una voce della barra: il Diario e' la seconda vista di
+   Oggi, e profilo, amici e privacy stanno dentro Feed. La voce resta accesa. */
+const VOCE = { diario: 'oggi', profilo: 'feed', amici: 'feed', privacy: 'feed' };
 
 /**
  * Vai a `hash`, **anche se e' la pagina che hai gia' davanti**.
@@ -1462,10 +1468,11 @@ function route() {
   document.querySelectorAll('#tabbar a').forEach(a => {
     if (typeof icona === 'function' && !a.querySelector('svg'))
       a.prepend(icona(a.dataset.ic, { size: 23 }));
-    a.toggleAttribute('aria-current', a.dataset.tab === name);
+    a.toggleAttribute('aria-current', a.dataset.tab === (VOCE[name] || name));
   });
   const v = $('#view'); v.innerHTML = '';
   if (name === 'oggi') backupBanner(v);
+  if (name === 'feed' || VOCE[name] === 'feed') demoRiga(v);
   fn(v); window.scrollTo(0, 0);
   // la nuvoletta vive fuori da #view: qui si controlla solo se deve esserci
   if (typeof montaAssistente === 'function') montaAssistente();
@@ -1473,6 +1480,24 @@ function route() {
 
 /* ---------------------------------------------------------- vista OGGI */
 let viewDate = today();
+
+/**
+ * Pasti o Diario: la stessa giornata, due viste. Il Diario era una voce della
+ * barra e girava gia' sullo stesso giorno di Oggi.
+ */
+function segGiorno(ora) {
+  const g = el('div', 'seg');
+  g.style.marginTop = '12px';
+  g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Vista della giornata');
+  for (const [id, n] of [['oggi', usaPiano() ? 'Pasti' : 'Cibo'], ['diario', 'Diario']]) {
+    const b = el('button', null, n);
+    b.setAttribute('aria-pressed', String(id === ora));
+    // il diario di domani non esiste: si torna a oggi
+    b.onclick = () => { if (id === 'diario' && viewDate > today()) viewDate = today(); apri('#/' + id); };
+    g.append(b);
+  }
+  return g;
+}
 
 /* Quanto in la' si puo' guardare.
    Sette giorni, non perche' sia prudente ma perche' oltre non c'e' niente di
@@ -1527,7 +1552,7 @@ function viewOggi(v) {
     av.append(t);
     v.append(av);
   }
-  nav.append(r); v.append(nav);
+  nav.append(r, segGiorno('oggi')); v.append(nav);
 
 
   /* ------------------------------------------------- il conto del giorno
@@ -2628,7 +2653,7 @@ function viewDiario(v) {
     viewDate = addDays(viewDate, 1); route();
   };
   r.children[1].style.textAlign = 'center';
-  nav.append(r); v.append(nav);
+  nav.append(r, segGiorno('diario')); v.append(nav);
 
   if (k !== today()) {
     const t = el('button', 'btn wide');
@@ -4213,6 +4238,7 @@ function sheetProfilo() {
      a cui rispondevano tre pagine diverse. */
   vai('Chi sei', 'persona', 'Il tuo rango, i badge, la foto, e i dati su cui si fanno i conti.',
     porta('#/piano', 'profilo'));
+  vai('Profilo pubblico', 'persone', 'Come ti vedono gli altri, e cosa scegli di condividere.', porta('#/profilo'));
   vai('Foto dei progressi', 'fotocamera', 'Uno scatto al giorno nella stessa posa: e\' l\'unico modo '
     + 'di vedere un cambiamento che sulla bilancia non si vede.',
     porta('#/foto'));
@@ -4328,6 +4354,7 @@ function sheetMenu() {
 
   /* --- i tuoi dati --- */
   tit('I tuoi dati');
+  vai('lucchetto', 'Privacy', 'Cosa condividi, e con chi. Si parte da niente.', () => { closeSheet(); apri('#/privacy'); });
   vai('download', 'Esporta il backup',
     'Tutti i profili in un file: diario, piano, palestra, prodotti.',
     () => { const n = exportBackup();
@@ -4449,6 +4476,8 @@ async function init() {
   registraSW();
   // la copia automatica non compete col primo disegno
   if (typeof copiaSeServe === 'function') setTimeout(copiaSeServe, 1500);
+  // gli avvisi della community: una volta all'apertura, e se la rete non c'e' pazienza
+  setTimeout(() => socAggiorna().catch(() => {}), 2500);
 }
 init();
 

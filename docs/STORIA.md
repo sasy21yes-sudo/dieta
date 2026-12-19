@@ -6958,3 +6958,36 @@ la meta' dei punti possibili toglie quanto manca alla meta': cosi' non c'e' un
 gradino fra 51% e 49%. Le sedute attese si leggono prima dal programma, perche'
 l'abitudine cala insieme a chi smette e la settimana negativa non arriverebbe
 mai. Un fastidio non salva la settimana, un dolore o un infortunio si'.
+
+### La community: il Feed prende il posto del Diario
+
+Le voci della barra erano gia' cinque, e la sesta avrebbe fatto comparire un
+"Altro" o voci troppo strette. Il Diario girava sullo stesso giorno di Oggi, con
+le stesse frecce: adesso e' la sua seconda vista, e `#/diario` resta valido.
+
+La privacy parte chiusa perche' e' un'app con dati di salute: un'apertura per
+errore non si ritira. Per lo stesso motivo "Solo io" non e' un permesso scritto
+sul server, e' un dato che non parte, e peso, misure, calorie e dolori non
+hanno nemmeno l'interruttore.
+
+Il percorso di una corsa dice dove abiti. Nascondere solo la mappa non basta se
+i punti viaggiano lo stesso, quindi parte un disegno da 0 a 1000 senza i 200
+metri alle estremita'. Un giro piu' corto di cosi' non ha percorso.
+
+L'account e' una chiave e non un'email: meno dati altrui da custodire, al prezzo
+di non poterlo recuperare se si perdono insieme telefono e backup. Lo si dice
+prima di crearlo.
+
+I "mi piace" e i commenti a community spenta non si vedono: un cuore che nessuno
+puo' ricevere e' una finta. Provando un commento con dentro `<b>` i segni
+sparivano, perche' la pulizia delle schede ricevute passava anche sui testi: ora
+quella serve solo a cio' che entra nel piano, e i testi si mostrano con `esc()`.
+
+### La demo della community
+
+Pubblicata a server spento, la community era una pagina quasi vuota: non si
+poteva provare niente di quello che conta. La demo mette un server finto dietro
+`rete()`, cosi' le schermate sono quelle vere. Sta in memoria e non in `S`
+perche' un amico finto nel backup, o una scheda finta nel piano, sarebbero
+rimasti li'. Le persone rispondono dopo qualche secondo, tranne Elena: serve
+qualcuno a cui ritirare la richiesta.

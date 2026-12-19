@@ -369,7 +369,7 @@ async function alliSalva() {
     c.lista[c.i] = n;
     c.partenza = JSON.stringify(c.reg);
     c.salvato = true; c.nuovo = false;
-    if (c.tondo) fotoProfiloScorda();
+    if (c.tondo) { fotoProfiloScorda(); if (SOC().privacy.foto !== 'io') socSincronizza(); }
     return true;
   } catch (e) {
     toast('Non riesco a salvare: ' + (e?.message || 'memoria piena?'));

@@ -595,6 +595,7 @@ function sheetCardioRec(k, i, dopo = null) {
   const sh = el('button', 'btn wide pri', 'Condividi l\'immagine');
   sh.onclick = () => condividiCartolina(r);
   w.append(sh);
+  if (r.id) w.append(socBottone(pr => socDaCardio(k, r, pr)));
 
   /* Si corregge, non solo si butta: una sessione segnata male — trenta
      minuti invece di novanta, la corsa salvata come camminata, il giorno
