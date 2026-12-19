@@ -122,7 +122,7 @@ data/palestra.json catalogo esercizi, gruppi muscolari, modello forma-fatica
 data/sfide.json 38 sfide giornaliere + 23 traguardi
 data/corpo.json tracciati anatomici della mappa muscolare (MIT, vedi sotto)
 data/fisici.json 11 fisici di riferimento — dichiarazioni di stampa, non misure
-icons/          180 (apple-touch), 192, 512, maskable
+icons/          busto-180 (apple-touch), 192, 512, maskable
 ```
 
 ### `data/dieta.json` è un ESEMPIO, non il default
@@ -6910,3 +6910,11 @@ resto no:
 
 I numeri dell'errore (`ERR_METRO`, `ERR_BIA`) sono ipotesi prudenti, non misure
 su chi usa l'app.
+
+### L'icona cambia nome quando cambia disegno
+
+iOS prende l'icona quando si aggiunge l'app alla schermata Home e non la
+riguarda piu'; Safari poi la tiene da parte per indirizzo, e anche
+riaggiungendola poteva ridare la vecchia. Il disegno nuovo si chiamava ancora
+`icon-180.png`. Ora e' `busto-180.png`: al prossimo cambio di disegno, nome
+nuovo (index.html, manifest.json, sw.js, piano.js, docs/logo/fai.py).

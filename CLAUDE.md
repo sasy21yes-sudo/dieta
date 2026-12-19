@@ -298,7 +298,8 @@ c'e' gia' due dita sotto si toglie.
   Sul chiaro va nella tessera scura (`tessera: true`). I tracciati usano solo
   `M C Z` (le lettere `M L Z`), perche' li legge anche il PDF. Testa e lettere
   nascono in `docs/logo/`: si cambiano li' e si rifanno con `py fai.py`, mai a
-  mano in `logo.js`. Le lettere del marchio
+  mano in `logo.js`. Se cambia il disegno dell'icona cambia anche il nome dei
+  file in `icons/`, o iOS ridà la vecchia. Le lettere del marchio
   (`logoScritta()`) servono **solo al nome**: il resto dell'app e' `--sans`.
 - Icone ricopiate da Feather/Lucide/Tabler (stessa griglia 24×24), mai da CDN.
 - Toccare una riga la **apre**, non la cancella. L'editor di una riga torna al

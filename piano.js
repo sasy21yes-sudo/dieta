@@ -499,7 +499,7 @@ function viewBenvenuto(v) {
   if (typeof cartaRipristino === 'function') v.append(cartaRipristino());
   const c = el('div', 'card ben-c');
   const lg = el('div', 'ben-l');
-  lg.innerHTML = `<img src="icons/icon.svg" alt="" width="84" height="84">`;
+  lg.innerHTML = `<img src="icons/busto.svg" alt="" width="84" height="84">`;
   lg.append(logoNome(20));
   c.append(lg);
   c.append(el('h2', 'sec', 'Da cosa vuoi partire?'));

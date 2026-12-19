@@ -32,9 +32,9 @@ def icona(k, x, y):
             f'<g transform="translate({tx:.1f} {y}) scale({k})" fill-rule="evenodd"><path fill="#6F827B" d="{R["mezzo"]}"/><path fill="#F4F1EA" d="{R["luce"]}"/></g></svg>')
 k, x, y = map(float, re.search(r'LOGO_ICONA = \{ k: ([\d.]+), x: ([\d.-]+), y: ([\d.-]+)', s).groups())
 intera, tonda = icona(k, x, y), icona(.8, 18, 140)      # `tonda` sta nel cerchio sicuro di Android
-open(os.path.join(APP, 'icons', 'icon.svg'), 'w', newline='\n').write(intera)
+open(os.path.join(APP, 'icons', 'busto.svg'), 'w', newline='\n').write(intera)
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
-    for nome, svg, lato in (('icon-180', intera, 180), ('icon-192', intera, 192), ('icon-512', intera, 512), ('maskable-512', tonda, 512)):
+    for nome, svg, lato in (('busto-180', intera, 180), ('busto-192', intera, 192), ('busto-512', intera, 512), ('busto-maskable-512', tonda, 512)):
         # disegnata a 1024 e rimpicciolita: sotto i 200 px i ricci si impastano meno
         open(t + '/i.html', 'w').write('<body style="margin:0">' + svg.replace('<svg ', '<svg width="1024" height="1024" style="display:block" '))
         subprocess.run([CHROME, '--headless=new', '--hide-scrollbars', f'--user-data-dir={t}/cr', '--window-size=1024,1024',
