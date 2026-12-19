@@ -71,7 +71,9 @@ prodotti.js  prodotti, codici a barre, OFF      foto.js / camera.js  foto e foto
 allinea.js   riallineare uno scatto: sposta, scala, ruota, specchia
 scambio.js   import/export di pezzi di piano    copie.js      copie del backup in IndexedDB
 pdf.js       generatore PDF a mano              statistiche.js conti del resoconto
-ai.js        compone e valida le domande all'AI assistente.js la nuvoletta
+ai.js        compone e valida le domande all'AI assistente.js nuvoletta, pannello, foto, settimana
+collega.js   i connettori: chiave, modelli, riserve, errori, fogli delle impostazioni
+dossier.js   il report completo per la chat    chat.js       conversazione, proposte, annulla
 micro.js     micronutrienti: conto, copertura, etichette (data/micro.json)
 profilo.js   chi sei: foto nella cornice del rango, scala, badge
 rango.js     punti, rango e classifica delle proprie settimane
@@ -371,10 +373,31 @@ c'e' gia' due dita sotto si toglie.
 
 ## AI
 
-`ai.js` non tiene chiavi né URL: prende un **trasporto** (una funzione). Le
-regole dell'app si ricontrollano in uscita (`valida()`), le proposte non si
-applicano da sole, il diario giorno per giorno non esce dal telefono, e un
-`null` nel contesto si dichiara (`{ scelto: false, nota }`).
+- **La chiave la mette l'utente** e sta in `localStorage['dieta.ai']`, **mai in `S`**:
+  non deve finire in backup, copie, community o export. Va solo al suo servizio.
+  Un servizio nuovo si aggiunge in `CONNETTORI`, e solo se accetta richieste da una
+  pagina web (CORS). I nomi dei modelli cambiano: `ordine` si incrocia sempre con
+  l'elenco del servizio. I campi facoltativi vanno in `extra`, cosi' un 400 riprova
+  senza; niente temperature.
+- **`ai.js` non conosce ne' chiavi ne' indirizzi**: prende un trasporto, glielo da'
+  `conAccendi()`. Chi deve parlare con un modello passa da `conManda()`.
+- **La chat manda il report completo** (`dosCrea()`), diario giorno per giorno e
+  serie per serie, a ogni domanda: i servizi non ricordano niente. E' una scelta
+  dell'utente (dicembre 2026) e supera la vecchia regola "il diario non esce". Foto
+  e piano settimanale portano ancora solo il minimo aggregato. Non parte niente
+  all'apertura: ogni domanda consuma la quota gratuita.
+- **Dal report restano fuori sempre**: foto, nome, community, percorsi GPS, chiavi.
+  Le altre parti si spengono (`S.settings.aiDati`, il ciclo parte spento) e
+  "Vedi il report" mostra il testo esatto. I numeri escono dai motori, mai rifatti
+  li'; testi scritti a mano passano da `dosT()`. Una sezione che lancia finisce in
+  `dosErrori`, e i test vogliono che sia vuoto.
+- **Le proposte** arrivano in un blocco ```` ```azioni ````: `chatControlla()` le
+  ripulisce, `chatApplica()` le scrive dopo un tocco, `chatAnnulla()` toglie solo
+  quello che aveva messo. Un'azione nuova va in tutti e tre, in `chatCarta()` e in
+  `CHAT_AZIONI`. Le regole dell'app si ricontrollano in uscita (`valida()`).
+- Il testo di un modello diventa nodi con `chatMd()`, **mai HTML**, senza link ne'
+  immagini. La chat sta in `dieta.chat:<profilo>`, fuori dal backup.
+- Senza modello collegato si copia la domanda con il report: deve restare possibile.
 
 Il piano settimanale generato (`generaSettimana`, foglio in `assistente.js`)
 porta il contesto più ricco — abitudini, attività e corpo delle ultime

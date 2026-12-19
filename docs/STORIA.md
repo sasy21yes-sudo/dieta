@@ -7023,3 +7023,42 @@ a ogni punto del GPS, o non si disegnerebbe mai.
 
 I MET di camminata e bici cambiano con la velocita': una pedalata a 12 km/h
 contava come una a 20, anche nei minuti intensi della settimana.
+
+## L'assistente risponde davvero (v144)
+
+Fino alla v143 l'assistente componeva la domanda e la dava da copiare: senza un
+server non c'era dove nascondere una chiave. La richiesta era "la chiave si mette a
+mano, i connettori li fai tu, e appena si apre la chat il bot deve avere tutto il
+contesto". Con la chiave di chi usa l'app il problema non c'e' piu': non e' nel
+codice, sta sul suo telefono e va solo al suo servizio.
+
+**Perche' Gemini e' il consigliato.** Serviva un modello gratuito, che legga le foto
+(il pasto dalla foto) e regga il report intero. Novanta giorni finti di diario e 45
+sedute fanno 78 mila caratteri, circa 25 mila token. Groq gratis ne accetta 8 mila
+al minuto, quindi riceve solo i riassunti; OpenRouter da' 50 domande al giorno;
+Mistral puo' addestrarsi sulle domande se non lo si spegne. GitHub Models, NVIDIA e
+Ollama Cloud non accettano richieste da una pagina web. Google conta la quota **per
+modello**: da qui la coda di riserva, che a quota finita passa al successivo e lo dice.
+I termini di Google chiedono i servizi a pagamento per chi offre un'app ad altri
+nell'Unione Europea: con la chiave personale va bene, da riguardare prima di aprire
+l'app al pubblico.
+
+**Il report va a ogni domanda, non solo alla prima.** Le API non hanno memoria: a
+mandarlo una volta sola, dalla seconda il modello risponderebbe a caso. Sta nelle
+istruzioni di sistema, uguale finche' non si riapre il pannello, e cosi' i servizi che
+hanno una cache lo pagano meno. Quando la chat si apre non parte niente: il report e'
+pronto, e parte con la prima domanda.
+
+**Testo e non JSON**: un terzo dei caratteri, e "Vedi il report" lo mostra com'e'.
+Se non ci sta si accorciano i giorni raccontati uno per uno (90, 60, 42...), e quelli
+prima restano come riassunti settimanali.
+
+**Difetti presi dal giro su WebKit**, prima di pubblicare: "P undefined" nel report
+(i macro della proposta stanno in `.macro`); un avviso "parla di saltare pasti" sotto
+"salti lo spuntino una volta su sei", che e' una constatazione — ora si guarda il
+consiglio, non la parola; il pannello di vetro lasciava leggere la pagina sotto il
+testo, ed e' diventato pieno. In `ai.js` fame ed energia uscivano come "da 1 a 5"
+quando la scala e' da 1 a 10: il modello leggeva una fame di 6 come impossibile.
+
+Sono spariti la barra del periodo e i compiti che solo quella usava (`criticita`,
+`domandaLibera`, `nuovoAlimento`): il report porta gia' tutto il periodo.

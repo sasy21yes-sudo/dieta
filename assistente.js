@@ -1,38 +1,16 @@
 /* ======================================================= l'assistente
  *
- * La nuvoletta e il foglio che apre. `ai.js` sa **comporre** una domanda e
- * **validare** una risposta; questo file e' l'unico posto da cui quella
- * domanda si fa, e non sa niente di prompt ne' di schemi.
+ * La nuvoletta, il pannello che apre, e i due fogli che scrivono nel diario e
+ * nel piano: un piatto da una foto e una settimana intera. La conversazione sta
+ * in `chat.js`, il report in `dossier.js`, chi risponde in `collega.js`.
  *
- * Tre cose lo disegnano.
- *
- * **1. Il periodo e' un presupposto, non una domanda.** "Come sta andando"
- * senza dire da quando a quando non e' una domanda: la stessa richiesta fatta
- * oggi e fra un mese direbbe cose diverse senza che si veda perche'. La riga
- * del periodo sta quindi in cima, sempre, e non e' un selettore nuovo — passa
- * da `periodoAndamento()`, cioe' lo stesso periodo della scheda Andamento.
- * Due stati per lo stesso concetto sono l'errore gia' pagato una volta con il
- * PDF del resoconto, e non ne serve un terzo qui.
- *
- * **2. Si tocca, non si scrive.** Le tre domande che uno si fa davvero — il
- * piano regge? come sta andando? cosa non va? — sono tre bottoni che dicono
- * gia' cosa guarderanno. Il campo libero resta, in fondo, per tutto il resto:
- * e' l'ordine di un'assistenza, non di una chat.
- *
- * **3. Non c'e' un trasporto, e non si finge che ci sia.** Al posto della
- * risposta l'assistente consegna **la domanda gia' scritta**, con dentro i
- * numeri del periodo, da copiare e incollare dove si vuole. E' l'unica cosa
- * onesta che puo' fare adesso, ed e' anche utile: il lavoro vero di `ai.js`
- * e' comporre quel testo, non spedirlo.
+ * Senza un modello collegato il pannello non finge di rispondere: consegna la
+ * domanda gia' scritta, con dentro il report, da copiare dove si vuole.
  */
 
-/** Acceso? E' un modulo come gli altri, e nasce spento: non e' configurato. */
+/** Acceso? E' un modulo come gli altri: nasce spento e si accende collegando un modello. */
 const aiAcceso = () => moduli().ai === true;
 
-/* Lo stato vive quanto il foglio: e' un segnaposto, e conservare una
-   conversazione che nessuno ha davvero avuto vorrebbe dire riproporla domani
-   come se fosse successo qualcosa. */
-let assMsg = [];
 let assPan = null, assVel = null;
 
 /* ------------------------------------------------------------- i disegni
@@ -41,31 +19,31 @@ let assPan = null, assVel = null;
  * stella a quattro punte grande e una piccola. */
 function assIcona(nome) {
   const d = {
+    matita: ['M12 20h9', 'M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z'],
+    cursori: ['M4 8h9', 'M17 8h3', 'M15 5.8v4.4', 'M4 16h3', 'M11 16h9', 'M9 13.8v4.4'],
+    ferma: ['M7.5 7.5h9v9h-9z'],
     scintilla: ['M12 2.6l1.9 5.1a4 4 0 0 0 2.4 2.4l5.1 1.9-5.1 1.9a4 4 0 0 0-2.4 2.4'
       + 'L12 21.4l-1.9-5.1a4 4 0 0 0-2.4-2.4L2.6 12l5.1-1.9a4 4 0 0 0 2.4-2.4z',
       'M18.6 2.4l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z'],
     invia: ['M4.5 12h15', 'M13 5.5l6.5 6.5L13 18.5'],
     piano: ['M5 3.6h14v16.8H5z', 'M8.4 8h7.2', 'M8.4 12h7.2', 'M8.4 16h4.2'],
     curva: ['M3.6 17.4L9 11.4l3.6 3 6.8-7.8', 'M15.6 6.6h3.8v3.8'],
-    avviso: ['M12 3.4L21 19.4H3z', 'M12 9.6v4.2', 'M12 16.6h.01'],
     scatto: ['M3.2 8.4a2 2 0 0 1 2-2h1.6l1.4-2h7.6l1.4 2h1.6a2 2 0 0 1 2 2v8.4'
       + 'a2 2 0 0 1-2 2H5.2a2 2 0 0 1-2-2z', 'M12 15.6a3.4 3.4 0 1 0 0-6.8'
       + 'a3.4 3.4 0 0 0 0 6.8z'],
     galleria: ['M3.4 5.6h17.2v12.8H3.4z', 'M3.4 15l4.6-4.4 3.4 3.2 3.8-3.6 5.4 5',
       'M8.6 9.4h.01'],
-    /* le tre proposte: la matita sulle righe del piano, il cappello da cuoco,
-       il piu' dentro un riquadro */
+    /* le tre proposte: la matita sulle righe del piano, il cappello da cuoco */
     ritocca: ['M5 4.2h9', 'M5 8.6h9', 'M5 13h5',
       'M19.6 12.2l-6.6 6.6-3.2.6.6-3.2 6.6-6.6z'],
     ricetta: ['M16.6 20.4a.9.9 0 0 0 .9-.9v-4.9c0-.42.3-.78.67-.96a3.7 3.7 0 0 0-1.97-7'
       + 'a4.6 4.6 0 0 0-8.4 0 3.7 3.7 0 0 0-1.97 7c.37.18.67.54.67.96v4.9a.9.9 0 0 0 .9.9z',
       'M6.4 16.8h11.2'],
-    alimento: ['M4.8 4.8h14.4v14.4H4.8z', 'M12 8.6v6.8', 'M8.6 12h6.8'],
     calendario: ['M5 4.6h14a1.6 1.6 0 0 1 1.6 1.6v13.2a1.6 1.6 0 0 1-1.6 1.6H5'
       + 'a1.6 1.6 0 0 1-1.6-1.6V6.2A1.6 1.6 0 0 1 5 4.6z', 'M16 2.8v3.6', 'M8 2.8v3.6',
       'M3.4 10h17.2']
   }[nome] || [];
-  const pieno = nome === 'scintilla';
+  const pieno = nome === 'scintilla' || nome === 'ferma';
   const s = mk('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true',
     fill: pieno ? 'currentColor' : 'none',
     stroke: pieno ? 'none' : 'currentColor', 'stroke-width': 1.8,
@@ -166,6 +144,26 @@ function assChiudi() {
   if (assVel) { assVel.classList.remove('on'); const v = assVel; setTimeout(() => v.remove(), 220); }
   assPan = assVel = null;
   document.removeEventListener('keydown', assEsc);
+  window.visualViewport?.removeEventListener('resize', assTastiera);
+  window.visualViewport?.removeEventListener('scroll', assTastiera);
+}
+
+/** Con la tastiera aperta il pannello sta sopra di lei: iOS non lo sposta da solo. */
+function assTastiera() {
+  const v = window.visualViewport; if (!assPan || !v) return;
+  const su = innerHeight - v.height > 120 && v.scale < 1.05;
+  assPan.style.bottom = su ? Math.max(0, innerHeight - v.height - v.offsetTop) + 8 + 'px' : '';
+  assPan.style.maxHeight = assPan.style.height = su ? v.height - 16 + 'px' : '';
+}
+
+/** Copia un testo lungo. Se Safari nega la clipboard lo seleziona, e lo dice. */
+async function assCopia(testo, pre) {
+  try { await navigator.clipboard.writeText(testo); toast('Copiato'); }
+  catch {
+    const s = getSelection(), r = document.createRange();
+    r.selectNodeContents(pre); s.removeAllRanges(); s.addRange(r);
+    toast('Selezionato: tieni premuto e copia');
+  }
 }
 function assEsc(e) { if (e.key === 'Escape') assChiudi(); }
 
@@ -185,25 +183,24 @@ function assApri() {
   assPan.setAttribute('aria-modal', 'true');
   assPan.setAttribute('aria-label', 'Assistente');
 
+  const C = conAttivo();
+  chatScordaReport();                 // aprendo, il report si rifa' sui dati di adesso
   const cap = el('div', 'ai-cap');
   const sp = el('span', 'sp'); sp.append(assIcona('scintilla'));
   cap.append(sp);
-  cap.append(el('div', 'tt', '<b>Assistente</b><span>non e’ ancora collegato a nessun modello</span>'));
-  const x = el('button', 'ai-x', '✕');
-  x.setAttribute('aria-label', 'Chiudi');
-  x.onclick = assChiudi;
-  cap.append(x);
+  cap.append(el('div', 'tt', `<b>Assistente</b><span>${esc(C ? conNome(C.scelto || conCoda(C)[0]) : 'Nessun modello collegato')}</span>`));
+  const bt = (ic, t, fn) => {
+    const b = el('button', 'ai-x'); b.type = 'button'; b.setAttribute('aria-label', t);
+    b.append(typeof ic === 'string' && ic !== '✕' ? assIcona(ic) : ic); b.onclick = fn; cap.append(b);
+  };
+  bt('matita', 'Nuova chat', () => { if (!chatMsg().length || confirm('Cominciare una chat nuova? Questa si cancella.')) chatNuova(); });
+  bt('cursori', 'Impostazioni dell’assistente', () => { assChiudi(); sheetAI(); });
+  bt('✕', 'Chiudi', assChiudi);
   assPan.append(cap);
-
-  const barra = el('div', 'ai-perbar');
-  assPerApert = false;
-  assPeriodo(barra);
-  assPan.append(barra);
 
   const corpo = el('div', 'ai-corpo');
   corpo.id = 'ai-corpo';
   assPan.append(corpo);
-  assDisegna(corpo);
 
   /* La barra di scrittura sta fuori dal corpo che scorre: e' l'unica cosa
      che si vuole avere sempre sotto il pollice. */
@@ -212,277 +209,121 @@ function assApri() {
   comp.id = 'ai-comp';
   assPan.append(comp);
   assComp(comp);
-  assPan.append(el('p', 'ai-nota',
-    'Fuori dal telefono non esce niente: qui la domanda si compone e basta. '
-    + 'Il contesto contiene profilo, target e numeri gia’ aggregati del '
-    + 'periodo — mai il diario giorno per giorno.'));
+  assPan.append(el('p', 'ai-nota', C ? `Domanda e report vanno a ${esc(C.n)}. Può sbagliare: controlla i numeri che contano.`
+    : 'Finché non colleghi un modello non esce niente dal telefono.'));
 
   document.body.append(assPan);
   requestAnimationFrame(() => { assVel.classList.add('on'); assPan.classList.add('on'); });
   document.addEventListener('keydown', assEsc);
+  window.visualViewport?.addEventListener('resize', assTastiera);
+  window.visualViewport?.addEventListener('scroll', assTastiera);
+  assDisegna(corpo);
+  corpo.scrollTop = corpo.scrollHeight * (chatMsg().length ? 1 : 0);
 }
 
-/**
- * Il periodo, appeso sotto la testata e **fuori da quello che scorre**.
- *
- * E' il presupposto di ogni domanda qui dentro, e la prima versione lo
- * metteva in cima al corpo: bastava una risposta perche' scorresse via, e da
- * quel momento la conversazione parlava di un tratto che non si vedeva piu'.
- * Chiuso e' una riga sola; si apre solo quando lo si vuole cambiare.
- */
-let assPerApert = false;
-function assPeriodo(host) {
-  host.innerHTML = '';
-  const per = revPeriodoAttivo();
-
-  const r = el('div', 'ai-per');
-  r.innerHTML = `<span class="et">Periodo</span>`
-    + `<b>${esc(revEtichetta(per))}</b>`
-    + `<span class="sp2"></span><span class="mono">${per.n} gg</span>`;
-  const ap = el('button', null, assPerApert ? 'chiudi' : 'cambia');
-  ap.type = 'button';
-  ap.setAttribute('aria-expanded', String(assPerApert));
-  ap.onclick = () => { assPerApert = !assPerApert; assPeriodo(host); };
-  r.append(ap);
-  host.append(r);
-  if (!assPerApert) return;
-
-  const pre = el('div', 'ai-pre');
-  for (const [lab, n] of [['Settimana', null], ['30 giorni', 30], ['90 giorni', 90]]) {
-    const b = el('button', null, lab);
-    b.type = 'button';
-    b.setAttribute('aria-pressed', String(n == null ? !!per.settimana
-      : (!per.settimana && per.n === n)));
-    b.onclick = () => {
-      if (n == null) periodoAndamento(null, null);
-      else periodoAndamento(addDays(today(), -(n - 1)), today(), n);
-      assPeriodo(host);
-    };
-    pre.append(b);
-  }
-  host.append(pre);
-
-  const dd = el('div', 'ai-date');
-  const i1 = el('input'), i2 = el('input');
-  for (const [i, v, lab] of [[i1, per.da, 'Dal giorno'], [i2, per.a, 'Al giorno']]) {
-    i.type = 'date'; i.value = v; i.max = today();
-    i.setAttribute('aria-label', lab);
-  }
-  const cambia = () => {
-    if (i1.value && i2.value) { periodoAndamento(i1.value, i2.value); assPeriodo(host); }
-  };
-  i1.onchange = cambia; i2.onchange = cambia;
-  dd.append(i1, i2);
-  host.append(dd);
-  host.append(el('p', 'ai-nota',
-    'E’ lo stesso periodo della scheda Andamento: cambiarlo qui lo cambia '
-    + 'anche li’, cosi’ i grafici e la domanda parlano dello stesso tratto.'));
-}
-
-/**
- * Cosa manca per rispondere davvero, detto **prima** di chiedere.
- *
- * Segnalato leggendo una risposta: *"non essendo presente un obiettivo
- * dichiarato, non si puo' dire se questa direzione sia verso o lontano
- * dall'obiettivo"*. Era vera, ed era colpa di qui: la domanda partiva senza
- * dire che quel pezzo mancava, e chi la faceva lo scopriva dalla risposta.
- *
- * E' la stessa regola del resto dell'app — il registro va per primo in ogni
- * resoconto, e una media su pochi giorni si dichiara invece di consegnarla
- * come se fosse una misura. Ogni riga porta anche **dove si sistema**: un
- * avviso che non dice come uscirne e' un avviso che si impara a ignorare.
- */
-function assMancanze() {
-  const out = [];
-  const per = revPeriodoAttivo();
-
-  if (typeof obiettivoAttivo === 'function' && !obiettivoAttivo())
-    out.push({ t: 'Non hai dichiarato un obiettivo',
-      d: 'Senza, la direzione si legge solo rispetto al dispendio: nessuno '
-        + 'puo\' dire se stai andando verso o lontano da qualcosa.',
-      dove: 'Scegli l\u2019obiettivo', tab: 'target' });
-
-  if (!(D.target?.kcal > 0))
-    out.push({ t: 'Manca il target giornaliero',
-      d: 'E\u2019 il metro con cui l\u2019app giudica ogni giornata: senza, non '
-        + 'c\u2019e\u2019 niente con cui confrontare le medie del periodo.',
-      dove: 'Imposta il target', tab: 'target' });
-
-  /* Il registro: la riga che in ogni resoconto viene per prima, perche' tutto
-     il resto vale quanto vale lei. */
-  if (typeof statRegistro === 'function') {
-    const r = statRegistro(per);
-    if (r.giorni && r.registrati < Math.max(3, r.giorni / 2))
-      out.push({ t: `Registro incompleto: ${r.registrati} `
-          + `giorn${r.registrati === 1 ? 'o' : 'i'} su ${r.giorni}`,
-        d: 'Le medie del periodo escono da quei giorni, e su cosi\u2019 pochi '
-          + 'dicono piu\u2019 di quello che hai avuto voglia di scrivere che di '
-          + 'come mangi.' });
-    else if (r.giorni && r.pesate < r.giorni / 3)
-      out.push({ t: `Poche pesate: ${r.pesate} su ${r.giorni} giorni`,
-        d: 'Il ritmo del peso e il dispendio misurato nascono da li\u2019: con '
-          + 'poche pesate restano una stima larga.' });
-  }
-  return out;
-}
-
-/** Il corpo: le domande finche' non se ne fa una, poi la conversazione. */
 /*
- * Le tre domande che chiedono **una proposta**, non un giudizio.
- *
- * `ai.js` le sapeva comporre da sempre — sono nate con la classe — e non
- * c'era **nessun modo di sceglierle**: il foglio offriva le tre valutazioni e
- * il campo libero, e i compiti che producono un'azione (`assegnaPasto`,
- * `creaRicetta`, `creaAlimento`) restavano scritti nel codice e basta.
- *
- * Stanno in un gruppo loro, sotto, e non mescolate alle altre tre: le prime
- * **guardano** quello che c'e' gia', queste **propongono** qualcosa di nuovo,
- * e sono due momenti diversi. E come tutto il resto qui dentro, quello che
- * torna e' una proposta: la esegue l'utente con un tocco, mai il modello.
- *
- * Due delle tre non si possono fare senza sapere **cosa**: "componi una
- * ricetta" senza dire quale, e "aggiungi un alimento" senza dire quale, sono
- * domande a cui si puo' rispondere qualunque cosa. Quelle puntano il campo di
- * scrittura invece di partire — vedi `assPunta()`.
+ * Quello che si chiede con un tocco. Le prime domande **guardano**, le altre
+ * **propongono**; due di queste non dicono niente senza sapere cosa ("una
+ * ricetta": quale?), e puntano il campo di scrittura invece di partire.
  */
+const AI_DOMANDE = [
+  { id: 'report', ic: 'scintilla', corto: 'Leggi il report', n: 'Leggi il mio report e dimmi cosa vedi',
+    det: 'Alimentazione, allenamenti e corpo insieme, e la prima cosa da fare.',
+    chiedi: 'Leggi tutto il mio report e dimmi cosa vedi: cosa sta funzionando, cosa no, e come si influenzano '
+      + 'alimentazione, allenamento e corpo. Al massimo quattro punti, ognuno con il numero da cui lo vedi. '
+      + 'Poi una sola cosa da fare questa settimana.' },
+  { id: 'andamento', ic: 'curva', corto: 'Come va', n: 'Come sta andando',
+    det: 'Le ultime quattro settimane contro il tuo obiettivo.',
+    chiedi: 'Come sta andando nelle ultime quattro settimane rispetto al mio obiettivo? Parti da quanto è completo il registro, '
+      + 'poi le medie contro il target, come si è mosso il peso e quanto mi sono allenato. Chiudi con un verdetto chiaro.' },
+  { id: 'valutaPiano', ic: 'piano', corto: 'Il piano', piano: true, det: 'Calorie e macro dei sette giorni, e se reggono.' },
+  { id: 'allenamento', ico: 'manubrio', corto: 'Gli allenamenti', n: 'Come vanno i miei allenamenti',
+    det: 'Carichi, volume per muscolo e recupero, dalle tue sedute.',
+    chiedi: 'Guarda programma, schede e sedute: quali esercizi salgono e quali sono fermi, se il volume è ben distribuito '
+      + 'fra i muscoli, se c\'è abbastanza recupero. Poi una sola cosa da cambiare.' }
+];
 const AI_PROPOSTE = [
-  /* Il piano intero apre un foglio suo: ha bisogno di sapere da dove partire
-     e cosa ti piace prima di chiedere, e la risposta e' una settimana da
-     guardare, non una bolla da leggere. */
+  // il piano intero apre un foglio suo: prima chiede da dove partire e i gusti
   { id: 'generaSettimana', ic: 'calendario', corto: 'Piano settimanale', piano: true, apre: true,
-    det: 'Sette giorni dai tuoi gusti, da come mangi e da come ti alleni. Con le tue ricette, '
-      + 'o con ricette e alimenti nuovi.' },
+    det: 'Sette giorni dai tuoi gusti, da come mangi e da come ti alleni.' },
   { id: 'modificaPiano', ic: 'ritocca', corto: 'Modifica il piano', piano: true,
-    det: 'Le modifiche minime alla settimana per avvicinarla al target, '
-      + 'usando solo le ricette che hai gia’.' },
+    det: 'Pochi cambi per avvicinare la settimana al target.' },
   { id: 'nuovaRicetta', ic: 'ricetta', corto: 'Una ricetta', piano: true,
-    det: 'Gli ingredienti pesati in grammi, presi dai tuoi alimenti. '
-      + 'I macro non li scrive lui: li calcola l’app.',
+    det: 'Con i grammi e i tuoi alimenti.',
     chiede: 'Che ricetta? Es. una cena da 700 kcal' },
-  { id: 'nuovoAlimento', ic: 'alimento', corto: 'Un alimento',
-    det: 'I valori per 100 g di una cosa che nel tuo elenco non c’e’ ancora. '
-      + 'Nasce come stima, mai come etichetta letta.',
-    chiede: 'Quale alimento? Es. tempeh naturale' }
+  { id: 'scheda', ico: 'manubrio', corto: 'Una scheda', n: 'Scrivi una scheda di allenamento',
+    det: 'Esercizi, serie e carichi partendo da quelli che fai.',
+    chiede: 'Che scheda? Es. push, 50 minuti',
+    chiedi: 'Scrivimi una scheda di allenamento con un\'azione "creaScheda". Tieni conto delle schede che ho già, '
+      + 'dei carichi che uso, del volume per muscolo e dei dolori in corso. Questa è la richiesta:' }
 ];
 
 /** Quelle che hanno senso in questa configurazione. */
-function assProposte() {
-  const p = typeof usaPiano === 'function' ? usaPiano() : true;
-  return AI_PROPOSTE.filter(x => p || !x.piano);
-}
+const assVale = L => L.filter(x => usaPiano() || !x.piano);
+const assNome = p => p.n || AI_COMPITI[p.id].n;
+const assDisegno = p => p.ico ? icona(p.ico, { size: 18 }) : assIcona(p.ic);
 
+/** Il corpo: cosa si puo' chiedere finche' non si comincia, poi la conversazione. */
 function assDisegna(corpo) {
   corpo.innerHTML = '';
+  const C = conAttivo(), M = chatMsg();
+  const riga = (p, cls = '') => {
+    const b = el('button', 'ai-q ' + cls);
+    b.type = 'button';
+    const ic = el('span', 'ic'); ic.append(assDisegno(p));
+    b.append(ic, el('span', 'gr', `<b>${esc(assNome(p))}</b><span>${esc(p.det)}</span>`), el('span', 'ch', '›'));
+    b.onclick = () => assTocca(p);
+    return b;
+  };
 
-  /* --- cosa manca, prima di chiedere --- */
-  for (const m of assMancanze()) {
-    const w = el('div', 'ai-manca');
-    w.append(el('b', null, esc(m.t)));
-    w.append(el('span', null, esc(m.d)));
-    if (m.dove) {
-      const b = el('button', null, m.dove + ' \u203a');
-      b.type = 'button';
-      b.onclick = () => {
-        assChiudi();
-        if (typeof pianoTab !== 'undefined') pianoTab = m.tab;
-        apri('#/piano');
-      };
-      w.append(b);
-    }
-    corpo.append(w);
+  if (!C) {
+    const b = el('button', 'ai-q ai-foto', '<span class="gr"><b>Collega un modello</b><span>Gratis con Google Gemini: bastano due minuti.</span></span><span class="ch">›</span>');
+    b.type = 'button'; b.onclick = () => { assChiudi(); sheetAI(); };
+    const ic = el('span', 'ic'); ic.append(assIcona('scintilla')); b.prepend(ic);
+    corpo.append(b);
   }
-
-  /* --- le domande --- */
-  const q = [
-    ['valutaPiano', 'piano', 'Valuta il piano alimentare', 'Il piano',
-     'Le calorie e i macro dei sette giorni, la distanza dal target e la direzione rispetto all’obiettivo.'],
-    ['valutaAndamento', 'curva', 'Come sta andando', 'Come va',
-     'Il registro, le medie del periodo, il ritmo del peso, gli allenamenti e dove portano le proiezioni.'],
-    ['criticita', 'avviso', 'Cosa non va', 'Cosa non va',
-     'Le criticita’ in ordine di gravita’, con il numero da cui si vedono, e una sola cosa da cambiare.']
-  ];
-  const dom = q.filter(([id]) =>
-    !(id === 'valutaPiano' && typeof usaPiano === 'function' && !usaPiano()));
-
-  /* Prima della prima domanda sono tre carte che dicono cosa guarderanno:
-     e' il momento in cui uno non sa ancora cosa puo' chiedere. Dopo
-     diventano tre pastiglie in fila, perche' da li' in poi la cosa da
-     leggere e' la risposta, e tre carte alte settanta pixel la
-     spingerebbero sotto il bordo. */
-  if (!assMsg.length) {
-    /* Prima delle domande, perche' non e' una domanda: e' l'unica cosa qui
-       dentro che **scrive** nel diario, e si fa nel momento in cui il piatto
-       ce l'hai davanti. Le tre valutazioni si fanno dopo, con calma. */
-    corpo.append(el('div', 'ai-tit', 'Registra un pasto'));
-    const fp = el('button', 'ai-q ai-foto');
-    fp.type = 'button';
-    const bx = el('span', 'ic'); bx.append(assIcona('scatto'));
-    fp.append(bx);
-    fp.append(el('span', 'gr', '<b>Da una foto</b><span>Scatta il piatto: '
-      + 'la foto resta attaccata alla voce, e i valori li stimi con un modello '
-      + 'o li scrivi tu.</span>'));
-    fp.append(el('span', 'ch', '\u203a'));
-    fp.onclick = () => sheetPastoFoto();
-    corpo.append(fp);
-
-    corpo.append(el('div', 'ai-tit', 'Cosa vuoi chiedere'));
-    for (const [id, ic, tit, , det] of dom) {
-      const b = el('button', 'ai-q');
-      b.type = 'button';
-      const box = el('span', 'ic'); box.append(assIcona(ic));
-      b.append(box);
-      b.append(el('span', 'gr', `<b>${esc(tit)}</b><span>${esc(det)}</span>`));
-      b.append(el('span', 'ch', '›'));
-      b.onclick = () => assChiedi(id);
-      corpo.append(b);
-    }
-
-    /* Le prime tre **guardano** quello che c'e' gia', queste **propongono**
-       qualcosa di nuovo: due momenti diversi, due gruppi. */
-    const pro = assProposte();
-    if (pro.length) {
-      corpo.append(el('div', 'ai-tit', 'Chiedi una proposta'));
-      for (const p of pro) {
-        const b = el('button', 'ai-q');
-        b.type = 'button';
-        const box = el('span', 'ic'); box.append(assIcona(p.ic));
-        b.append(box);
-        b.append(el('span', 'gr',
-          `<b>${esc(AI_COMPITI[p.id].n)}</b><span>${esc(p.det)}</span>`));
-        b.append(el('span', 'ch', '›'));
-        b.onclick = () => (p.apre ? (assChiudi(), sheetPianoAI())
-          : p.chiede ? assPunta(p) : assChiedi(p.id));
-        corpo.append(b);
-      }
-    }
+  if (!M.length) {
+    /* Il report si conta dopo il primo disegno: su un diario lungo qualche
+       decimo di secondo si sente, e il pannello deve aprirsi subito. */
+    const r = el('button', 'chat-r', '<span>Preparo il tuo report…</span>');
+    r.type = 'button'; r.onclick = () => { assChiudi(); sheetReport(); };
+    corpo.append(r);
+    setTimeout(() => {
+      if (!r.isConnected) return;
+      const R = chatReport(), q = [R.diario && `${R.diario} giorni di diario`, R.sedute && `${R.sedute} giorni di allenamento`].filter(Boolean);
+      r.innerHTML = `<span>${C ? 'Conosco già' : 'Nel report'}: ${esc(['obiettivo e target', ...q].join(', '))}.</span><b>Vedi il report</b>`;
+    }, 40);
+    for (const p of assVale(AI_DOMANDE)) corpo.append(riga(p));
+    corpo.append(el('div', 'ai-tit', 'Fammi una proposta'));
+    for (const p of assVale(AI_PROPOSTE)) corpo.append(riga(p));
+    corpo.append(riga({ id: 'foto', ic: 'scatto', n: 'Un pasto da una foto', det: 'Riconosce gli alimenti e li segna nel diario.', foto: true }));
     return;
   }
 
-  for (const m of assMsg) corpo.append(assBolla(m));
+  M.forEach((m, i) => corpo.append(chatBolla(m, i, M)));
+  if (_chatCorso) return;
   const fila = el('div', 'ai-chip');
-  const pill = (ic, testo, fn) => {
-    const b = el('button', null);
-    b.type = 'button';
-    b.append(assIcona(ic));
-    b.append(document.createTextNode(testo));
-    b.onclick = fn;
+  for (const p of [...assVale(AI_DOMANDE), ...assVale(AI_PROPOSTE)]) {
+    const b = el('button', null); b.type = 'button';
+    b.append(assDisegno(p), p.corto); b.onclick = () => assTocca(p);
     fila.append(b);
-  };
-  for (const [id, ic, , corto] of dom) pill(ic, corto, () => assChiedi(id));
-  /* Anche le proposte restano raggiungibili a conversazione cominciata: la
-     fila scorre di lato, quindi sei pastiglie non spingono niente sotto il
-     bordo. */
-  for (const p of assProposte())
-    pill(p.ic, p.corto, () => (p.apre ? (assChiudi(), sheetPianoAI())
-      : p.chiede ? assPunta(p) : assChiedi(p.id)));
+  }
   corpo.append(fila);
+}
+
+/** Un tocco su una domanda: apre il suo foglio, punta il campo, o parte. */
+function assTocca(p) {
+  if (p.foto) { assChiudi(); sheetPastoFoto(); }
+  else if (p.apre) { assChiudi(); sheetPianoAI(); }
+  else if (p.chiede) assPunta(p);
+  else chatManda(assNome(p), p.chiedi || AI_COMPITI[p.id].chiedi);
 }
 
 /*
  * Il campo di scrittura, e a chi sta parlando.
  *
- * Di norma manda una **domanda libera**. Ma "componi una ricetta" e "aggiungi
- * un alimento" hanno bisogno di sapere quale, e chiederlo con un foglio a
+ * Di norma manda una **domanda libera**. Ma "componi una ricetta" e "scrivi
+ * una scheda" hanno bisogno di sapere quale, e chiederlo con un foglio a
  * parte sarebbe un secondo posto in cui si scrive: il posto in cui si scrive
  * e' gia' qui. Toccando quelle due il campo si **punta** su quel compito — lo
  * dice con una pastiglia sopra e con il segnaposto — e da quel momento quello
@@ -498,7 +339,7 @@ function assComp(host) {
 
   if (assMira) {
     const m = el('div', 'ai-mira');
-    m.append(el('span', 'n', esc(AI_COMPITI[assMira.id].n)));
+    m.append(el('span', 'n', esc(assNome(assMira))));
     const x = el('button', null, '✕');
     x.type = 'button';
     x.setAttribute('aria-label', 'Torna a una domanda libera');
@@ -510,28 +351,29 @@ function assComp(host) {
   const riga = el('div', 'ai-comp-r');
   const ta = el('textarea');
   ta.rows = 1;
-  ta.placeholder = assMira ? assMira.chiede : 'Oppure scrivi la tua domanda…';
-  ta.setAttribute('aria-label', assMira ? AI_COMPITI[assMira.id].n : 'La tua domanda');
-  const inv = el('button', 'ai-inv');
+  ta.placeholder = assMira ? assMira.chiede : 'Scrivi un messaggio';
+  ta.setAttribute('aria-label', assMira ? assNome(assMira) : 'La tua domanda');
+  const inv = el('button', 'ai-inv'), corre = !!_chatCorso;
   inv.type = 'button';
-  inv.disabled = true;
-  inv.setAttribute('aria-label', 'Manda la domanda');
-  inv.append(assIcona('invia'));
+  inv.disabled = !corre;
+  inv.setAttribute('aria-label', corre ? 'Ferma la risposta' : 'Manda');
+  inv.append(assIcona(corre ? 'ferma' : 'invia'));
   ta.oninput = () => {
-    inv.disabled = !ta.value.trim();
+    inv.disabled = !_chatCorso && !ta.value.trim();
     ta.style.height = 'auto';
-    ta.style.height = Math.min(ta.scrollHeight, 96) + 'px';
+    ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
   };
   const manda = () => {
-    const t = ta.value.trim();
-    if (!t) return;
-    const c = assMira ? assMira.id : 'domandaLibera';
-    ta.value = ''; ta.style.height = 'auto'; inv.disabled = true;
-    assChiedi(c, t);
+    const t = ta.value.trim(), p = assMira;
+    if (!t || _chatCorso) return;
+    assMira = null; ta.value = '';
+    assComp(host).focus();
+    chatManda(t, p ? (p.chiedi || AI_COMPITI[p.id].chiedi) + '\n\n' + t : undefined);
   };
-  inv.onclick = manda;
+  inv.onclick = () => _chatCorso ? _chatCorso.ab.abort() : manda();
   ta.onkeydown = e => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); manda(); }
+    // sul telefono Invio va a capo: si manda col bottone
+    if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer:fine)').matches) { e.preventDefault(); manda(); }
   };
   riga.append(ta, inv);
   host.append(riga);
@@ -550,85 +392,19 @@ function assPunta(p) {
   ta.focus();
 }
 
-function assBolla(m) {
-  const w = el('div', 'ai-msg ' + (m.io ? 'io' : 'lui'));
-  const b = el('div', 'b');
-  if (m.io) { b.textContent = m.testo; w.append(b); return w; }
-
-  b.append(el('p', null, m.testo));
-  if (m.prompt) {
-    const pre = el('pre', 'ai-prompt');
-    pre.textContent = m.prompt;
-    b.append(pre);
-    const az = el('div', 'ai-az');
-    const c = el('button', 'pri', 'Copia la domanda');
-    c.type = 'button';
-    c.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(m.prompt);
-        toast('Copiata');
-      } catch {
-        /* Safari nega la clipboard fuori da un gesto "fidato", e capita.
-           Selezionare il testo e' la strada che resta, e va detta invece di
-           lasciare un bottone che non fa niente. */
-        const s = getSelection(), rg = document.createRange();
-        rg.selectNodeContents(pre); s.removeAllRanges(); s.addRange(rg);
-        toast('Selezionata: tieni premuto e copia');
-      }
-    };
-    az.append(c);
-    b.append(az);
-  }
-  if (m.nota) b.append(el('p', null, m.nota));
-  w.append(b);
-  return w;
-}
-
-/**
- * La domanda si compone, si mostra, e si ferma li'.
- *
- * Quando un trasporto ci sara', l'unica riga che cambia e' questa: al posto
- * di stampare `testoRichiesta()` si chiamera' `ai.chiedi()`, che passa gia'
- * dal filtro in uscita. Il resto — periodo, contesto, bottoni — e' lo stesso.
- */
-function assChiedi(compito, domanda) {
-  /* Mandata la richiesta il campo torna quello di prima: lasciarlo puntato
-     farebbe partire la domanda dopo come un secondo brief per la stessa
-     ricetta. */
-  if (assMira) { assMira = null; const h = document.getElementById('ai-comp'); if (h) assComp(h); }
-  const per = revPeriodoAttivo();
-  const nome = (AI_COMPITI[compito] || {}).n || 'Domanda';
-  assMsg.push({ io: true, testo: domanda || nome });
-
-  let r;
-  try {
-    r = ai.richiesta(compito, { per, domanda });
-  } catch (e) {
-    assMsg.push({ io: false, testo: 'Non sono riuscito a comporre la domanda: ' + e.message });
-    assAggiorna();
-    return;
-  }
-  assMsg.push({
-    io: false,
-    testo: 'Non sono collegato a nessun modello, quindi non ti do una risposta '
-      + 'inventata. Ti do la domanda gia’ scritta, con dentro i tuoi numeri '
-      + 'del periodo: copiala e incollala dove vuoi.',
-    prompt: ai.testoRichiesta(r),
-    nota: 'Quando ci sara’ un modello collegato, questo stesso testo partira’ '
-      + 'da solo e la risposta passera’ dai controlli dell’app prima di '
-      + 'comparire qui.'
-  });
-  assAggiorna();
-}
-
-function assAggiorna() {
-  const c = document.getElementById('ai-corpo');
-  if (!c) return;
+/** Ridisegna la conversazione, e il bottone che manda o ferma. */
+function assAggiorna(inFondo) {
+  const c = document.getElementById('ai-corpo'); if (!c) return;
+  const giu = inFondo || c.scrollHeight - c.scrollTop - c.clientHeight < 120, su = c.scrollTop;
   assDisegna(c);
-  /* dopo il layout, non dentro un rAF: al primo fotogramma `scrollHeight` e'
-     ancora quello di prima e la risposta appena scritta resta sotto il bordo */
-  setTimeout(() => c.scrollTo({ top: c.scrollHeight,
-    behavior: (typeof motionOk === 'function' && !motionOk()) ? 'auto' : 'smooth' }), 0);
+  // quello che si stava scrivendo mentre rispondeva resta nel campo
+  const h = document.getElementById('ai-comp'), v = h?.querySelector('textarea');
+  if (h && !!h.querySelector('[aria-label="Ferma la risposta"]') !== !!_chatCorso) {
+    const t = v?.value || '', f = document.activeElement === v, n = assComp(h);
+    if (t) { n.value = t; n.oninput(); }
+    if (f) n.focus();
+  }
+  c.scrollTop = giu ? c.scrollHeight : su;
 }
 
 /* ============================================ un piatto da una foto
@@ -930,15 +706,11 @@ async function pfAnalizza() {
   } catch (e) {
     pfS.stato = 'errore';
     pfS.err = {
-      AI_NON_CONFIGURATA: { titolo: 'L’assistente non e’ ancora collegato',
-        testo: 'Manca il collegamento a un modello che sappia guardare le '
-          + 'immagini: la foto e’ pronta e la domanda anche, ma non c’e’ '
-          + 'nessuno a cui mandarla. Intanto puoi scrivere tu cosa c’era.',
-        riprova: false },
-      AI_OFFLINE: { titolo: 'Serve la rete', riprova: true,
-        testo: 'L’assistente e’ l’unica parte dell’app che non funziona '
-          + 'offline: tutto il resto continua a funzionare.' }
-    }[e.codice] || { titolo: 'Non ho capito la risposta', riprova: true,
+      AI_NON_CONFIGURATA: { titolo: 'Nessun modello collegato', riprova: false,
+        testo: 'La foto è pronta: manca chi la guarda. Collega un modello dalle impostazioni dell’assistente, '
+          + 'è gratis con Google Gemini, oppure scrivi tu cosa c’era.' },
+      AI_VUOTA: { titolo: 'Non ho riconosciuto il piatto', riprova: true, testo: e.message }
+    }[e.codice] || { titolo: e.codice ? 'Non è arrivata una risposta' : 'Non ho capito la risposta', riprova: true,
       testo: e.message || 'Il modello ha risposto qualcosa che non so leggere.' };
   }
   sheetPastoFoto(pfS.k);
@@ -1293,7 +1065,7 @@ function pgPassoPiano(w) {
     const r = ai.richiesta('generaSettimana', pgDati());
     const testo = ai.testoRichiesta(r);
     w.append(el('p', 'pf-verd',
-      'L’assistente non è collegato a un modello. Copia la domanda, incollala nel tuo '
+      'Non c’è un modello collegato: lo colleghi da Impostazioni, Assistente. Oppure copia la domanda, incollala nel tuo '
       + '(ChatGPT, Claude, Gemini…) e incolla qui sotto la risposta: la leggo io.'));
     const pre = el('pre', 'ai-prompt');
     pre.textContent = testo;
@@ -1301,14 +1073,7 @@ function pgPassoPiano(w) {
     const az = el('div', 'ai-az');
     const c = el('button', 'pri', 'Copia la domanda');
     c.type = 'button';
-    c.onclick = async () => {
-      try { await navigator.clipboard.writeText(testo); toast('Copiata'); }
-      catch {
-        const s = getSelection(), rg = document.createRange();
-        rg.selectNodeContents(pre); s.removeAllRanges(); s.addRange(rg);
-        toast('Selezionata: tieni premuto e copia');
-      }
-    };
+    c.onclick = () => assCopia(testo, pre);
     az.append(c);
     w.append(az);
 

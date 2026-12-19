@@ -482,10 +482,8 @@ function cardModuli() {
     'Conto alla rovescia, programma fino alla gara, stazioni e simulazioni dentro la scheda Gym.',
     'La sezione non compare in Gym. La palestra funziona lo stesso, con tutto il resto.');
   voce('ai', 'Assistente',
-    'Una nuvoletta che si sposta dove vuoi: da li\' chiedi una valutazione del '
-    + 'piano, di come sta andando, o cosa non va nel periodo che stai guardando.',
-    'Nessuna nuvoletta. Non e\' ancora collegato a un modello: per adesso '
-    + 'compone la domanda con i tuoi numeri e te la da\' da copiare.');
+    'Una chat che conosce il tuo diario, i tuoi allenamenti e il tuo piano. Si collega da Impostazioni, Assistente.',
+    'Nessuna nuvoletta. Riaccendendola ritrovi la chat e la chiave.');
 
   c.append(el('p', 'note',
     'I target giornalieri, il peso, la previsione, la palestra, le foto e la revisione '
@@ -632,6 +630,7 @@ function viewPiano(v) {
       if (!confirm(`Eliminare "${profiloAttivo().nome}" con tutto il suo diario? Non si puo’ annullare.`)) return;
       await fotoElimina(fotoProfiloId()).catch(() => {});
       localStorage.removeItem(chiaveStato());
+      localStorage.removeItem(chatChiave());
       const p = profili();
       p.lista = p.lista.filter(x => x.id !== p.attivo);
       p.attivo = p.lista[0].id; salvaProfili(p);

@@ -1181,12 +1181,122 @@ function casiCorpoVero() {
   verifica('composizione: due bioimpedenze si confrontano fra loro', b.da === 'bia' && vicino(b.dBf, -3, .01) && b.sicuro.fm, nf(b.dBf, 2));
 }
 
+/** L'assistente: connettori, report, chat. Il servizio e' finto: nessuna richiesta esce. */
+async function casiAI() {
+  const vera = window.fetch, viste = [];
+  const sse = (pezzi, ok = 200) => new Response(new ReadableStream({ start(x) {
+    // i pacchetti si spezzano dove capita, anche in mezzo a una lettera accentata
+    const b = new TextEncoder().encode(pezzi.join('')); for (let i = 0; i < b.length; i += 7) x.enqueue(b.slice(i, i + 7)); x.close();
+  } }), { status: ok });
+  const risposte = {
+    gemini: t => sse([`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'penso', thought: true }, { text: t }] } }] })}\r\n\r\n`,
+      `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: ' è' }] }, finishReason: 'STOP' }] })}\r\n\r\n`]),
+    openai: t => sse([`: ping\n\ndata: ${JSON.stringify({ choices: [{ delta: { content: t } }] })}\n\n`, `data: ${JSON.stringify({ choices: [{ delta: { content: ' è' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`]),
+    anthropic: t => sse([`event: content_block_delta\ndata: ${JSON.stringify({ type: 'content_block_delta', delta: { type: 'text_delta', text: t } })}\n\n`,
+      `event: content_block_delta\ndata: ${JSON.stringify({ type: 'content_block_delta', delta: { type: 'text_delta', text: ' è' } })}\n\nevent: message_delta\ndata: ${JSON.stringify({ type: 'message_delta', delta: { stop_reason: 'end_turn' } })}\n\n`])
+  };
+  let fa = null;
+  window.fetch = async (u, o = {}) => { viste.push({ u: String(u), h: o.headers || {}, b: o.body ? JSON.parse(o.body) : null }); return fa(String(u), o); };
+  const fermi = () => { for (const k in _conFermi) delete _conFermi[k]; };
+  try {
+    const log = mangia(pesate(-0.35), 2300);
+    const C1 = chiaveP(D.settimana[dayIdx(ieri())].pasti[0]);
+    log[ieri()].pasti[C1] = true; log[ieri()].sonno = 7.5;
+    stato({ log, settings: cut, palestra: { sessioni: { [ieri()]: { scheda: 's1', serie: [{ ex: 'panca-piana', kg: 62.5, reps: 8, rir: 2, drop: [{ kg: 40, reps: 10 }] }] } },
+      schede: [{ id: 's1', nome: 'Push A', esercizi: [{ ex: 'panca-piana', serie: 3, reps: 6, repsMax: 10, kg: 60 }] }], settimana: { 0: 's1' } } });
+    normalize(); S.piano = {}; fondiPiano();
+
+    /* il report */
+    const R = dosCrea();
+    verifica('report: nessuna sezione saltata', !dosErrori.length, dosErrori.join(' | '));
+    verifica('report: porta diario, serie, scheda, obiettivo e ricette', /62,5×8@2\+40×10/.test(R.testo) && /Scheda "Push A"/.test(R.testo)
+      && /Perdere grasso/.test(R.testo) && /Fuori piano: giornata 2300/.test(R.testo) && R.testo.includes(dosT(pasto('C1').nome)) && /sonno 7,5/.test(R.testo), R.testo.slice(0, 300));
+    verifica('report: il nome non c\'e\'', !R.testo.includes(D.profilo.nome), D.profilo.nome);
+    verifica('report: quello che si spegne non esce', (() => { const t = dosCrea({ parti: { cibo: false, gym: false, corpo: false, salute: false, ciclo: false } }).testo;
+      return !/giornata|panca|Push A|sonno|Peso di tendenza|kg a settimana/i.test(t) && /Obiettivo/.test(t); })());
+    const corto = dosCrea({ max: 11000 });
+    verifica('report: sta nel limite del servizio', corto.testo.length <= 11000 && corto.giorni < R.giorni && /Obiettivo/.test(corto.testo), corto.testo.length);
+
+    /* la chiave */
+    conScrivi({ attivo: 'gemini', servizi: { gemini: { chiave: 'CHIAVE-PROVA', modelli: ['gemini-3.8-flash', 'gemini-helium', 'gemini-3.5-flash-lite'] } } });
+    verifica('chiave: fuori dallo stato, quindi fuori dal backup', !JSON.stringify(S).includes('CHIAVE-PROVA') && conAccendi() && ai.pronta);
+    verifica('modelli: si parte dal migliore fra quelli che ci sono', conCoda(conAttivo())[0] === 'gemini-helium');
+
+    /* i tre formati */
+    const storia = [{ io: true, testo: 'ciao' }, { testo: 'sì' }, { io: true, testo: 'guarda', immagine: 'data:image/jpeg;base64,QUJD' }];
+    const manda = (id, altro = {}) => conManda({ sistema: 'SIS', messaggi: storia, ...altro }, { ...CONNETTORI[id], id, chiave: 'K', scelto: null, modelli: altro.modelli || [] });
+    fa = () => risposte.gemini('Ciao'); viste.length = 0;
+    let r = await manda('gemini'), v = viste[0];
+    verifica('gemini: formato, chiave nell\'intestazione, pensieri esclusi', r.testo === 'Ciao è' && v.h['x-goog-api-key'] === 'K' && !v.u.includes('K&') && !/key=/.test(v.u)
+      && v.b.systemInstruction.parts[0].text === 'SIS' && v.b.contents[1].role === 'model' && v.b.contents[2].parts[0].inlineData.data === 'QUJD', JSON.stringify(r));
+    fa = () => risposte.openai('Ciao'); viste.length = 0;
+    r = await manda('groq', { json: true }); v = viste[0];
+    verifica('compatibili OpenAI: formato', r.testo === 'Ciao è' && v.h.authorization === 'Bearer K' && v.b.messages[0].role === 'system' && v.b.messages[2].role === 'assistant'
+      && v.b.messages[3].content[1].image_url.url.startsWith('data:') && v.b.response_format.type === 'json_object', JSON.stringify(v.b).slice(0, 200));
+    fa = () => risposte.anthropic('Ciao'); viste.length = 0;
+    r = await manda('anthropic'); v = viste[0];
+    verifica('claude: formato', r.testo === 'Ciao è' && v.h['x-api-key'] === 'K' && v.b.model === 'claude-opus-5-5' && v.b.system === 'SIS' && v.b.max_tokens > 0
+      && v.b.messages[2].content[0].source.data === 'QUJD' && !('temperature' in v.b), JSON.stringify(v.b).slice(0, 200));
+
+    /* quando va storto */
+    const no = (n, t) => new Response(t, { status: n });
+    fa = u => u.includes('helium') ? no(429, '{"error":{"message":"quota","details":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}}') : risposte.gemini('Ok');
+    fermi(); viste.length = 0; r = await manda('gemini'); await manda('gemini');
+    verifica('quota finita: passa al modello dopo, lo dice, e non ci riprova', r.modello === 'gemini-4-hydrogen' && r.ripiego === 'gemini-helium' && viste.filter(x => x.u.includes('helium')).length === 1, JSON.stringify(r));
+    fermi(); let e = null; fa = () => no(400, '{"error":{"code":400,"message":"API key not valid","details":[{"reason":"API_KEY_INVALID"}]}}'); viste.length = 0;
+    try { await manda('gemini'); } catch (x) { e = x; }
+    verifica('chiave sbagliata: si ferma subito e lo spiega', e?.codice === 'AI_CHIAVE' && viste.length === 1 && /chiave/.test(e.message), e?.message);
+    let n = 0; fa = () => ++n === 1 ? no(400, '{"error":{"message":"Unknown name thinkingConfig"}}') : risposte.gemini('Ok'); viste.length = 0;
+    r = await manda('gemini');
+    verifica('un campo facoltativo rifiutato: riprova senza', r.testo === 'Ok è' && r.modello === 'gemini-helium' && viste[0].b.generationConfig && !viste[1].b.generationConfig);
+    e = null; fa = () => sse([`data: ${JSON.stringify({ choices: [{ delta: { content: 'Meta' } }] })}\n\n`, 'data: {"error":{"message":"x","code":502}}\n\n']); viste.length = 0;
+    try { await manda('openrouter'); } catch (x) { e = x; }
+    verifica('rotta a meta\': tiene quello scritto e non ricomincia', e?.testo === 'Meta' && viste.length === 1, e?.message);
+
+    /* la chat: il report c'e' dalla prima domanda, il testo resta testo */
+    fermi(); _chatMsg = []; _chatDi = chatChiave(); fa = () => risposte.gemini('Ecco.\n```azioni\n[{"tipo":"creaExtra","nome":"pizza","kcal":850,"p":33,"c":110,"g":30,"fibre":6}]\n```'); viste.length = 0;
+    await chatManda('Come va?');
+    const M = chatMsg(); v = viste[0];
+    verifica('chat: il report parte con la prima domanda', v.b.systemInstruction.parts[0].text.includes('62,5×8@2+40×10') && v.b.contents.length === 1 && /Come va\?/.test(v.b.contents[0].parts[0].text));
+    verifica('chat: la proposta esce dal testo e non si applica da sola', chatSpezza(M[1].testo).testo.startsWith('Ecco.') && M[1].az?.extra[0].kcal === 850 && !(S.log[today()]?.extra || []).some(x => x.nome === 'pizza'), JSON.stringify(M[1]));
+    chatApplica(M[1]); const messa = S.log[today()].extra.some(x => x.nome === 'pizza'); chatAnnulla(M[1]);
+    verifica('chat: applica e annulla una voce del diario', messa && !S.log[today()].extra.some(x => x.nome === 'pizza'));
+    viste.length = 0; await chatManda('E ora?');
+    verifica('chat: ricorda la conversazione e che fine ha fatto la proposta', viste[0].b.contents.length === 3 && /annullata/.test(viste[0].b.contents[2].parts[0].text));
+    verifica('chat: un blocco a meta\' non si vede', chatSpezza('Testo\n```azi').testo === 'Testo' && chatSpezza('Testo\n```azioni\n[{"ti').testo === 'Testo');
+    const d = el('div'); d.append(chatMd('# Titolo\n- **uno** <img src=x onerror=alert(1)>\n- [due](javascript:alert(1))\n\n|a|b|\n|-|-|\n|1|2|\n![x](http://x/y.png)'));
+    verifica('chat: niente HTML, link o immagini dal modello', !d.querySelector('img,a,script') && d.querySelectorAll('li').length === 2 && d.querySelector('b').textContent === 'uno' && d.querySelectorAll('tr').length === 2, d.innerHTML);
+    verifica('chat: "non saltare la cena" e\' un buon consiglio', !chatStona('Non saltare la cena. Salti lo spuntino una volta su sei.') && chatStona('Domani salta la cena.'));
+
+    /* le proposte nel piano */
+    const s0 = D.settimana[0].pasti.map(x => x.codice).join();
+    const az = chatControlla([{ tipo: 'creaAlimento', nome: 'Lupini Prova', kcal: 192, p: 20.3, c: 7.6, g: 10.8, fibre: 5 },
+      { tipo: 'creaRicetta', codice: 'ai-bowl', nome: 'Bowl', ingredienti: [{ alimento: 'lupini prova', qta: 150 }] },
+      { tipo: 'assegnaPasto', giorno: 0, slot: 'pranzo', codice: 'ai-bowl' }, { tipo: 'assegnaPasto', giorno: 9, slot: 'x', codice: 'C1' },
+      { tipo: 'creaScheda', nome: 'Petto', esercizi: [{ id: 'panca-piana', serie: 99, reps: 6, repsMax: 4, kg: 60 }, { id: 'inventato' }] }, { tipo: 'cancellaTutto' }]);
+    verifica('proposte: si tiene solo quello che esiste', az.pasti.length === 1 && az.ricette.length === 1 && az.schede[0].esercizi.length === 1
+      && az.schede[0].esercizi[0].serie === 12 && az.schede[0].esercizi[0].repsMax === 6 && az.avvisi.length === 3, JSON.stringify(az.avvisi));
+    const m = { az }; chatApplica(m);
+    const dentro = D.settimana[0].pasti[1].codice === 'ai-bowl' && D.alimenti['lupini prova']?.fonte === 'stima' && schede().length === 2;
+    chatAnnulla(m);
+    verifica('proposte: applica al piano e torna com\'era', dentro && D.settimana[0].pasti.map(x => x.codice).join() === s0 && !D.alimenti['lupini prova'] && !D.pasti['ai-bowl'] && schede().length === 1);
+    S.settings.preferenze = { di_piu: [], di_meno: [], mai: ['soia'], note: '' };
+    const mai = chatControlla([{ tipo: 'assegnaPasto', giorno: 1, slot: 'Colazione', codice: 'C1' }]);
+    verifica('proposte: quello che non mangi mai non passa', !mai.pasti.length && /mai/.test(mai.avvisi[0]), mai.avvisi.join());
+
+    /* comincio da zero */
+    stato({}); S.settings.pianoBase = 'vuoto'; S.palestra = {}; normalize(); fondiPiano();
+    const V = dosCrea();
+    verifica('report: regge il piano vuoto, e dice cosa manca', !dosErrori.length && /non dichiarato/.test(V.testo) && /Nessuna pesata/.test(V.testo) && !/null|undefined|NaN/.test(V.testo), dosErrori.join(' | ') || V.testo.slice(0, 600));
+  } finally { window.fetch = vera; localStorage.removeItem(CON_CHIAVE); localStorage.removeItem(chatChiave()); _chatMsg = null; conAccendi(); }
+}
+
 /* ------------------------------------------------------------------ via */
 (async () => {
   const out = document.getElementById('esito');
   try {
     await caricaApp();
-    for (const f of [casiMese, casiPrevisione, casiAttivita, casiMisure, casiDiario, casiScarico, casiCalendario, casiSpunti, casiPrevisioni, casiTarget, casiGeneraSettimana, casiLeve, casiAllinea, casiMicro, casiRango, casiComposizione, casiBilanciere, casiLogo, casiProfilo, casiArchivio, casiSociale, casiUscite, casiCorpoVero, casiVuoto]) {
+    for (const f of [casiMese, casiPrevisione, casiAttivita, casiMisure, casiDiario, casiScarico, casiCalendario, casiSpunti, casiPrevisioni, casiTarget, casiGeneraSettimana, casiLeve, casiAllinea, casiMicro, casiRango, casiComposizione, casiBilanciere, casiLogo, casiProfilo, casiArchivio, casiSociale, casiUscite, casiAI, casiCorpoVero, casiVuoto]) {
       try { await f(); } catch (e) { verifica(f.name + ' non deve lanciare', false, e.message); }
     }
   } catch (e) {

@@ -79,10 +79,7 @@ function modulliDaStato() {
   const usati = !!(h.profilo?.gara || Object.keys(h.pb || {}).length
     || (h.sim || []).length || Object.keys(h.sessioni || {}).length
     || Object.keys(h.checklist || {}).length);
-  /* L'assistente nasce spento **anche su un'installazione nuova**, e non e'
-     prudenza: non e' collegato a nessun modello, quindi acceso a tutti
-     sarebbe una nuvoletta che galleggia su ogni schermata per comporre un
-     testo che quasi nessuno ha chiesto. Si accende da "Cosa ti serve". */
+  // l'assistente nasce spento: senza una chiave non risponde nessuno. Si accende collegandolo
   return { piano: true, hyrox: usati, ai: false };
 }
 function moduli() {
@@ -4351,6 +4348,10 @@ function sheetMenu() {
       'Quello che hai in casa si sottrae dalla lista.',
       () => { closeSheet(); apri('#/dispensa'); });
   }
+
+  /* --- l'assistente --- */
+  tit('Assistente');
+  vai('fumetto', 'Modello e chiave', 'Con chi parla, e cosa legge di te.', sheetAI, conAttivo()?.n || 'Da collegare');
 
   /* --- i tuoi dati --- */
   tit('I tuoi dati');

@@ -1,34 +1,20 @@
 /* =========================================================== chiamate all'AI
  *
- * **Solo la classe.** Niente configurazione, niente chiavi, niente interfaccia:
- * qui c'e' il modo di *comporre* una domanda e di *validare* una risposta, e
- * nient'altro. Finche' nessuno chiama `configura()` ogni richiesta si ferma
- * con un errore che lo dice, invece di partire verso un indirizzo inventato.
+ * Qui si **compone** una domanda e si **controlla** una risposta, e nient'altro.
+ * La classe non conosce chiavi ne' indirizzi: prende un **trasporto**, cioe' una
+ * funzione che spedisce. Lo fornisce `collega.js`, con la chiave che mette chi
+ * usa l'app; senza, ogni richiesta si ferma con un errore che lo dice.
  *
- * Tre vincoli di questo progetto la disegnano, e vengono prima di qualunque
- * comodita':
+ * 1. **Niente si applica da solo.** Ogni compito restituisce una proposta: un
+ *    testo da leggere e un elenco di azioni, che si eseguono dopo un tocco.
+ * 2. **Un valore nutrizionale scritto da un modello e' una `stima`.** Mai
+ *    `verificato`: quello e' di chi ha letto l'etichetta sulla confezione.
+ * 3. **Le regole dell'app sono filtri in uscita**, non suggerimenti: stanno nel
+ *    prompt e si ricontrollano sulla risposta, perche' un modello che ignora
+ *    un'istruzione e' un caso normale e non un incidente.
  *
- * 1. **Non c'e' un server, quindi non c'e' un posto dove nascondere una
- *    chiave.** E' lo stesso motivo per cui ExerciseDB e API Ninjas sono state
- *    scartate: una chiave nel codice della pagina e' una chiave regalata. La
- *    classe percio' non la chiede e non la conserva — `configura()` prende un
- *    **trasporto**, cioe' una funzione che qualcun altro fornira'. Che sia un
- *    Cloudflare Worker, un proxy o un incollaggio a mano non la riguarda.
- * 2. **Niente si applica da solo.** Ogni compito restituisce una
- *    **proposta**: un testo da leggere e un elenco di `azioni` gia' pronte,
- *    che pero' le esegue qualcun altro dopo un tocco. E' la stessa regola del
- *    target ricalibrato — cambiare di nascosto il metro con cui l'app giudica
- *    le giornate vuol dire che un giorno buono diventa storto senza che
- *    l'utente abbia fatto niente di diverso.
- * 3. **Un valore nutrizionale scritto da un modello e' una `stima`.** Mai
- *    `verificato`: quello e' riservato a chi ha letto l'etichetta sulla
- *    confezione. Vale gia' per Open Food Facts, e un modello che genera numeri
- *    plausibili ne ha ancora piu' bisogno.
- *
- * E le regole di prodotto dell'app non sono suggerimenti al modello: sono
- * **filtri in uscita**. `REGOLE` finisce nel prompt, ma `valida()` ricontrolla
- * quello che torna, perche' un modello che ignora un'istruzione e' un caso
- * normale e non un incidente.
+ * Il contesto di questi compiti (foto, piano settimanale) e' il minimo che
+ * serve. Il report completo lo porta la chat: `dossier.js` e `chat.js`.
  */
 
 /**
@@ -51,7 +37,7 @@ function aiNomeAlimento(n, extra) {
 }
 
 /**
- * Toglie i campi vuoti. Un `"fame_1_5": null` non dice niente a chi legge, e
+ * Toglie i campi vuoti. Un `"fame_1_10": null` non dice niente a chi legge, e
  * la regola di questo file e' che un dato che manca **si dichiara** con una
  * nota, non si lascia nudo: le fette che lo usano aggiungono la loro.
  */
@@ -122,35 +108,6 @@ const AI_COMPITI = {
     chiedi: 'Componi una ricetta con gli alimenti dell\'elenco, pesati in '
       + 'grammi. Non inventare alimenti che non ci sono e non scrivere i macro: '
       + 'li calcola l\'app dagli ingredienti.'
-  },
-  nuovoAlimento: {
-    n: 'Aggiungi un alimento',
-    contesto: ['alimenti'],
-    schema: { verdetto: 'string', azioni: ['creaAlimento'] },
-    chiedi: 'Dai i valori per 100 g o 100 ml: kcal, proteine, carboidrati, '
-      + 'grassi, fibre. Sono valori di tabella, quindi una stima.'
-  },
-
-  /* I tre che si fanno con un tocco. Portano tutti il **periodo**: "come sta
-     andando" senza dire da quando a quando non e' una domanda, e la risposta
-     cambierebbe di significato ogni giorno senza che si veda perche'. */
-  valutaAndamento: {
-    n: 'Come sta andando',
-    contesto: ['profilo', 'target', 'obiettivo', 'periodo', 'previsioni'],
-    schema: { verdetto: 'string', osservazioni: ['string'], azioni: [] },
-    chiedi: 'Guarda il periodo: quanto e\' completo il registro, le medie '
-      + 'contro i target, come si e\' mosso il peso e quanto ci si e\' '
-      + 'allenati. Di\' come sta andando e su cosa ti basi. Il registro viene '
-      + 'per primo: una media su pochi giorni vale poco, e va detto.'
-  },
-  criticita: {
-    n: 'Cosa non va',
-    contesto: ['profilo', 'target', 'obiettivo', 'periodo', 'settimana'],
-    schema: { verdetto: 'string', osservazioni: ['string'], azioni: [] },
-    chiedi: 'Elenca le criticita\' in ordine di gravita\', al massimo cinque, '
-      + 'e per ognuna scrivi il numero da cui la vedi. Poi indica **una** cosa '
-      + 'sola da cambiare: cambiarne cinque insieme rende impossibile capire '
-      + 'cosa ha funzionato.'
   },
   /*
    * Un piatto da una foto.
@@ -251,21 +208,7 @@ const AI_COMPITI = {
         + 'abitudini, allenamento e gusti, e i compromessi che hai fatto.';
     }
   },
-  domandaLibera: {
-    n: 'La tua domanda',
-    contesto: ['profilo', 'target', 'obiettivo', 'periodo', 'settimana'],
-    schema: { verdetto: 'string', osservazioni: ['string'], azioni: [] },
-    chiedi: 'Rispondi alla domanda qui sotto usando i dati del contesto. Se il '
-      + 'contesto non basta a rispondere, dillo invece di supporre.'
-  }
 };
-
-/**
- * Le domande che si fanno con un tocco, nell'ordine in cui vengono in mente:
- * prima il piano (e' un modello, si guarda quando lo scrivi), poi l'andamento
- * (e' un fatto, si guarda dopo), poi cosa non va.
- */
-const AI_RAPIDE = ['valutaPiano', 'valutaAndamento', 'criticita'];
 
 class AI {
   constructor() {
@@ -300,18 +243,12 @@ class AI {
   /**
    * Le fette di dati che un compito porta con se'.
    *
-   * Va tenuto **piccolo**, e non per il costo: e' roba che esce dal telefono.
-   * Il diario non c'e' e non ci deve entrare per sbaglio — se un compito ne
-   * avesse bisogno andrebbe aggiunto qui, di proposito e con un nome.
+   * Il minimo che serve a rispondere, gia' aggregato: il diario intero lo
+   * porta solo la chat, con `dossier.js`.
    */
   contesto(quali = [], opz = {}) {
     const c = {};
     const q = new Set(quali);
-    /* Il periodo arriva da fuori e non si sceglie qui: e' quello della scheda
-       Andamento, l'unico che l'app ha. Due selettori per lo stesso concetto
-       sono l'errore gia' pagato una volta con il PDF del resoconto. */
-    const per = opz.per
-      || (typeof revPeriodoAttivo === 'function' ? revPeriodoAttivo() : null);
     if (q.has('profilo')) c.profilo = {
       eta: D.profilo?.eta ?? null, sesso: D.profilo?.sesso ?? null,
       altezza_cm: D.profilo?.altezza_cm ?? null,
@@ -440,7 +377,7 @@ class AI {
           voci: ext.voci.map(v => ({ nome: v.nome, volte: v.n, kcal_media: Math.round(v.kcal / v.n) }))
         } : null,
         acqua_l: n1(abi?.acqua), sonno_ore: n1(abi?.sonno), passi: n1(abi?.passi, 0),
-        fame_1_5: n1(abi?.fame), energia_1_5: n1(abi?.energia)
+        fame_1_10: n1(abi?.fame), energia_1_10: n1(abi?.energia)
       };
       if (!reg?.conPasti) c.abitudini.nota = 'Nessun pasto registrato nelle ultime quattro '
         + 'settimane: come mangia questa persona non si sa, e non va supposto.';
@@ -499,42 +436,6 @@ class AI {
                                    mai: pr.mai || [], note: pr.note || null });
     }
 
-    /* Il periodo: **numeri gia' aggregati, non il diario.** La regola di
-       questo file e' che il diario non esce dal telefono, e non cambia
-       perche' la domanda e' "come sta andando": a rispondere servono le
-       medie, il registro e il ritmo, non i singoli giorni. Sono gli stessi
-       conti del resoconto in PDF, chiesti alle stesse funzioni — due versioni
-       degli stessi numeri prima o poi divergono. */
-    if (q.has('periodo') && per) {
-      const nn = (v, d2 = 1) => (v == null || isNaN(v)) ? null : +(+v).toFixed(d2);
-      const reg = typeof statRegistro === 'function' ? statRegistro(per) : null;
-      const mac = typeof statMacro === 'function' ? statMacro(per) : null;
-      const pes = typeof statPeso === 'function' ? statPeso(per) : null;
-      const all = typeof statAllenamento === 'function' ? statAllenamento(per) : null;
-      const pas = typeof statPasti === 'function' ? statPasti(per) : null;
-      c.periodo = {
-        da: per.da, a: per.a, giorni: per.n,
-        registro: reg && { giorni_con_qualcosa: reg.registrati, pesate: reg.pesate,
-                           giorni_con_pasti: reg.conPasti, in_pausa: reg.inPausa },
-        medie: mac && { kcal: nn(mac.kcal, 0), p: nn(mac.p), c: nn(mac.c),
-                        g: nn(mac.g), fibre: nn(mac.fibre),
-                        quote_pct: { p: nn(mac.quotaP, 0), c: nn(mac.quotaC, 0),
-                                     g: nn(mac.quotaG, 0) },
-                        p_per_kg: nn(mac.pPerKg, 2), g_per_kg: nn(mac.gPerKg, 2),
-                        su_giorni: mac.giorni },
-        peso: pes && pes.primo ? { primo: nn(pes.primo.v), ultimo: nn(pes.ultimo.v),
-                                   tendenza_kg_settimana: nn(pes.kgSettimana, 2),
-                                   pesate: pes.pesate } : null,
-        allenamento: all && { sedute: all.totali, serie: nn(all.serie),
-                              tonnellaggio_kg: nn(all.tonnellaggio, 0),
-                              sedute_settimana: nn(all.seduteSettimana, 1) },
-        pasti: pas && pas.piuSaltato
-          ? { piu_saltato: pas.piuSaltato.nome,
-              spuntato_su_previsti: pas.piuSaltato.spuntati + '/' + pas.piuSaltato.previsti }
-          : null
-      };
-    }
-
     /* Il giorno, e **solo quanto ne resta**: e' il numero che rende una
        stima utile invece che generica ("stai a 1800 su 2482") senza portare
        fuori niente di piu' del totale del giorno. */
@@ -550,41 +451,6 @@ class AI {
         restano_kcal: cons && tg ? r1(tg.kcal - cons.kcal) : null };
     }
 
-    /* Le proiezioni: dove porta il ritmo di adesso, con la banda. Mai una
-       data di arrivo — sta gia' fra le regole, ma qui il numero proprio non
-       esiste. */
-    if (q.has('previsioni')) {
-      const n1 = (v, d2 = 1) => (v == null || isNaN(v)) ? null : +(+v).toFixed(d2);
-      const pr = {};
-      /* Il dispendio del filtro di Kalman, che e' misurato sul bilancio e non
-         preso da una formula. Va detto: e' il numero da cui nasce mezza app. */
-      if (typeof energyModel === 'function') {
-        const E = energyModel();
-        if (E && E.tdee > 0) pr.dispendio_stimato_kcal =
-          { valore: Math.round(E.tdee), su_osservazioni: E.n || 0 };
-      }
-      if (typeof proiezioneComposizione === 'function') {
-        const pc = proiezioneComposizione();
-        pr.composizione_fra_28_giorni = pc && pc.ok
-          ? { grasso_pct: n1(pc.bf), massa_magra_kg: n1(pc.lbm),
-              massa_grassa_kg: n1(pc.fm), delta_grasso_pct: n1(pc.dBf),
-              delta_massa_magra_kg: n1(pc.dLbm) }
-          : { non_calcolabile: pc?.perche || 'dati insufficienti' };
-      }
-      /* `piatta` e `r2` viaggiano perche' senza di loro una retta tirata
-         dentro una nuvola sembra una previsione, ed e' l'errore che questo
-         progetto evita ovunque. */
-      if (typeof proiezioneMisura === 'function') pr.misure_fra_28_giorni =
-        (D.misure || []).map(m => {
-          const x = proiezioneMisura(m.id);
-          return x && x.ok
-            ? { misura: m.label || m.id, ora: n1(x.ora), fra_28_giorni: n1(x.fra),
-                banda: n1(x.banda), cm_settimana: n1(x.cmSettimana, 2),
-                r2: n1(x.r2, 2), ferma: !!x.piatta, rilevazioni: x.n }
-            : null;
-        }).filter(Boolean);
-      if (Object.keys(pr).length) c.previsioni = pr;
-    }
     return c;
   }
 
@@ -724,13 +590,91 @@ class AI {
    * volte a settimana e' un avviso.
    */
   validaSettimana(lista, avvisi, dati = {}) {
-    const norm = aiNorm;
-    const pref = dati.preferenze || {};
-    const tocca = (nome, voci) => {
-      const n = norm(nome);
-      return (voci || []).map(norm).filter(t => t.length >= 3)
-        .find(t => n.includes(t) || t.includes(n)) || null;
-    };
+    const norm = aiNorm, pref = dati.preferenze || {}, tocca = this.tocca;
+    const { nuovi, ricette, scartate } = this.nuovi(lista, avvisi, dati);
+
+    /* 3. la settimana */
+    const giorni = (D.settimana || []).map((g, gi) => ({
+      giorno: gi, nome: g.giorno, attivita: g.attivita || '',
+      pasti: (g.pasti || []).map(s => ({ slot: s.slot, ora: s.ora || null, codice: null }))
+    }));
+    for (const a of lista.filter(x => x?.tipo === 'assegnaPasto')) {
+      const g = giorni[+a.giorno];
+      if (!g) { avvisi.push('Un giorno fuori dalla settimana: scartato.'); continue; }
+      /* Un giorno puo' avere tre "Spuntino" (il sabato dell'esempio): si
+         riempie il primo **ancora libero** con quel nome, nell'ordine in cui
+         arrivano. Prima si prendeva sempre il primo, e tre spuntini finivano
+         uno sopra l'altro lasciando vuoti gli altri due. */
+      const omonimi = g.pasti.filter(s => norm(s.slot) === norm(a.slot));
+      const sl = omonimi.find(s => !s.preso) || omonimi[0];
+      if (sl) sl.preso = true;
+      if (!sl) { avvisi.push(`${capIniziale(g.nome)}: il pasto "${a.slot}" non c'e' nella struttura.`); continue; }
+      const nuova = ricette.get(String(a.codice));
+      const esist = !nuova && a.codice && typeof pasto === 'function' ? pasto(a.codice) : null;
+      if (!nuova && !esist && scartate.has(String(a.codice))) continue;
+      if (!nuova && !esist) { avvisi.push(`${capIniziale(g.nome)}, ${sl.slot}: la ricetta "${a.codice}" non esiste.`); continue; }
+      if (esist) {
+        const no = (esist.ingredienti || []).map(i => tocca(i.alimento, pref.mai)).find(Boolean);
+        if (no) { avvisi.push(`${capIniziale(g.nome)}, ${sl.slot}: "${esist.nome}" contiene ${no}, che non mangi mai. Lasciato vuoto.`); continue; }
+      }
+      sl.codice = nuova ? nuova.codice : a.codice;
+      sl.nome = nuova ? nuova.nome : esist.nome;
+      sl.nuova = !!nuova;
+      sl.macro = nuova ? nuova.macro
+        : (typeof macroRicetta === 'function' ? macroRicetta(esist) : esist.macro) || { kcal: 0, p: 0, c: 0, g: 0, fibre: 0 };
+      sl.ingredienti = (nuova || esist).ingredienti || [];
+    }
+
+    /* i totali, e come sta ogni giorno contro il target e il pavimento */
+    const tk = D.target?.kcal || 0;
+    const pav = typeof pavimentoCalorico === 'function' ? pavimentoCalorico().pavimento : 0;
+    const usiMeno = new Map();
+    for (const g of giorni) {
+      g.totali = { kcal: 0, p: 0, c: 0, g: 0, fibre: 0 };
+      for (const s of g.pasti) if (s.macro) for (const x in g.totali) g.totali[x] += s.macro[x] || 0;
+      for (const x in g.totali) g.totali[x] = Math.round(g.totali[x] * 10) / 10;
+      g.vuoti = g.pasti.filter(s => !s.codice).length;
+      const sc = tk ? (g.totali.kcal - tk) / tk : null;
+      g.stato = g.vuoti === g.pasti.length ? 'vuoto' : g.totali.kcal < pav ? 'basso'
+        : sc != null && sc < -0.1 ? 'sotto' : sc != null && sc > 0.1 ? 'sopra' : 'ok';
+      for (const s of g.pasti) for (const i of (s.ingredienti || [])) {
+        const t = tocca(i.alimento, pref.di_meno);
+        if (t) usiMeno.set(t, (usiMeno.get(t) || 0) + 1);
+      }
+    }
+    for (const g of giorni.filter(x => x.stato === 'basso'))
+      avvisi.push(`${capIniziale(g.nome)}: ${Math.round(g.totali.kcal)} kcal, sotto il pavimento di ${pav}.`);
+    for (const [t, n] of usiMeno) if (n > 2)
+      avvisi.push(`"${t}" compare ${n} volte, e lo volevi di meno.`);
+    const vuoti = giorni.reduce((a, g) => a + g.vuoti, 0);
+    if (vuoti) avvisi.push(`${vuoti === 1 ? 'Un pasto e\' rimasto' : vuoti + ' pasti sono rimasti'} senza ricetta.`);
+
+    /* le ricette nuove che nessun giorno usa non entrano */
+    const usate = new Set(giorni.flatMap(g => g.pasti.map(s => s.codice)));
+    const ric = [...ricette.values()].filter(r => usate.has(r.codice));
+    const ingUsati = new Set(ric.flatMap(r => r.ingredienti.map(i => i.alimento)));
+    const ali = [...nuovi.values()].filter(a => ingUsati.has(a.nome));
+    return { alimenti: ali, ricette: ric, giorni, pavimento: pav, target: tk };
+  }
+
+  /** La voce dei gusti che un nome tocca, o `null`. */
+  tocca(nome, voci) {
+    const n = aiNorm(nome);
+    return (voci || []).map(aiNorm).filter(t => t.length >= 3)
+      .find(t => n.includes(t) || t.includes(n)) || null;
+  }
+
+  /** L'ingrediente "mai" di una ricetta, se ce n'e' uno. */
+  vietato(ricetta, mai) {
+    return (ricetta?.ingredienti || []).map(i => this.tocca(i.alimento, mai)).find(Boolean) || null;
+  }
+
+  /**
+   * Gli alimenti e le ricette nuove di una risposta, gia' controllati: i primi
+   * due giri di `validaSettimana()`, che servono anche alla chat.
+   */
+  nuovi(lista, avvisi, dati = {}) {
+    const norm = aiNorm, pref = dati.preferenze || {}, tocca = this.tocca;
     const salvati = dati.modo === 'salvati';
 
     /* 1. gli alimenti */
@@ -797,69 +741,7 @@ class AI {
       ricette.set(String(a.codice || nome), { codice: k2, nome, ingredienti: ing, macro: macroDi(ing) });
       scartate.delete(String(a.codice));
     }
-
-    /* 3. la settimana */
-    const giorni = (D.settimana || []).map((g, gi) => ({
-      giorno: gi, nome: g.giorno, attivita: g.attivita || '',
-      pasti: (g.pasti || []).map(s => ({ slot: s.slot, ora: s.ora || null, codice: null }))
-    }));
-    for (const a of lista.filter(x => x?.tipo === 'assegnaPasto')) {
-      const g = giorni[+a.giorno];
-      if (!g) { avvisi.push('Un giorno fuori dalla settimana: scartato.'); continue; }
-      /* Un giorno puo' avere tre "Spuntino" (il sabato dell'esempio): si
-         riempie il primo **ancora libero** con quel nome, nell'ordine in cui
-         arrivano. Prima si prendeva sempre il primo, e tre spuntini finivano
-         uno sopra l'altro lasciando vuoti gli altri due. */
-      const omonimi = g.pasti.filter(s => norm(s.slot) === norm(a.slot));
-      const sl = omonimi.find(s => !s.preso) || omonimi[0];
-      if (sl) sl.preso = true;
-      if (!sl) { avvisi.push(`${capIniziale(g.nome)}: il pasto "${a.slot}" non c'e' nella struttura.`); continue; }
-      const nuova = ricette.get(String(a.codice));
-      const esist = !nuova && a.codice && typeof pasto === 'function' ? pasto(a.codice) : null;
-      if (!nuova && !esist && scartate.has(String(a.codice))) continue;
-      if (!nuova && !esist) { avvisi.push(`${capIniziale(g.nome)}, ${sl.slot}: la ricetta "${a.codice}" non esiste.`); continue; }
-      if (esist) {
-        const no = (esist.ingredienti || []).map(i => tocca(i.alimento, pref.mai)).find(Boolean);
-        if (no) { avvisi.push(`${capIniziale(g.nome)}, ${sl.slot}: "${esist.nome}" contiene ${no}, che non mangi mai. Lasciato vuoto.`); continue; }
-      }
-      sl.codice = nuova ? nuova.codice : a.codice;
-      sl.nome = nuova ? nuova.nome : esist.nome;
-      sl.nuova = !!nuova;
-      sl.macro = nuova ? nuova.macro
-        : (typeof macroRicetta === 'function' ? macroRicetta(esist) : esist.macro) || { kcal: 0, p: 0, c: 0, g: 0, fibre: 0 };
-      sl.ingredienti = (nuova || esist).ingredienti || [];
-    }
-
-    /* i totali, e come sta ogni giorno contro il target e il pavimento */
-    const tk = D.target?.kcal || 0;
-    const pav = typeof pavimentoCalorico === 'function' ? pavimentoCalorico().pavimento : 0;
-    const usiMeno = new Map();
-    for (const g of giorni) {
-      g.totali = { kcal: 0, p: 0, c: 0, g: 0, fibre: 0 };
-      for (const s of g.pasti) if (s.macro) for (const x in g.totali) g.totali[x] += s.macro[x] || 0;
-      for (const x in g.totali) g.totali[x] = Math.round(g.totali[x] * 10) / 10;
-      g.vuoti = g.pasti.filter(s => !s.codice).length;
-      const sc = tk ? (g.totali.kcal - tk) / tk : null;
-      g.stato = g.vuoti === g.pasti.length ? 'vuoto' : g.totali.kcal < pav ? 'basso'
-        : sc != null && sc < -0.1 ? 'sotto' : sc != null && sc > 0.1 ? 'sopra' : 'ok';
-      for (const s of g.pasti) for (const i of (s.ingredienti || [])) {
-        const t = tocca(i.alimento, pref.di_meno);
-        if (t) usiMeno.set(t, (usiMeno.get(t) || 0) + 1);
-      }
-    }
-    for (const g of giorni.filter(x => x.stato === 'basso'))
-      avvisi.push(`${capIniziale(g.nome)}: ${Math.round(g.totali.kcal)} kcal, sotto il pavimento di ${pav}.`);
-    for (const [t, n] of usiMeno) if (n > 2)
-      avvisi.push(`"${t}" compare ${n} volte, e lo volevi di meno.`);
-    const vuoti = giorni.reduce((a, g) => a + g.vuoti, 0);
-    if (vuoti) avvisi.push(`${vuoti === 1 ? 'Un pasto e\' rimasto' : vuoti + ' pasti sono rimasti'} senza ricetta.`);
-
-    /* le ricette nuove che nessun giorno usa non entrano */
-    const usate = new Set(giorni.flatMap(g => g.pasti.map(s => s.codice)));
-    const ric = [...ricette.values()].filter(r => usate.has(r.codice));
-    const ingUsati = new Set(ric.flatMap(r => r.ingredienti.map(i => i.alimento)));
-    const ali = [...nuovi.values()].filter(a => ingUsati.has(a.nome));
-    return { alimenti: ali, ricette: ric, giorni, pavimento: pav, target: tk };
+    return { nuovi, ricette, scartate };
   }
 
   /** Una singola azione proposta, ripulita. `null` = si butta. */
@@ -958,7 +840,5 @@ class AI {
   }
 }
 
-/* L'istanza che l'app usera'. Non e' configurata, e finche' non lo e' ogni
-   richiesta si ferma dicendolo: e' voluto, la configurazione non fa parte di
-   questo passo. */
+/* L'istanza che l'app usa. La collega `collega.js`, se c'e' una chiave. */
 const ai = new AI();
