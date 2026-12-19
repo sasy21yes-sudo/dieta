@@ -199,7 +199,7 @@ function sheetScambio() {
     b.textContent = 'Scarica';
     b.disabled = !righe.length;
     b.onclick = () => {
-      download(`dieta-${quali.join('-')}-${today()}.json`,
+      download(`breek-${quali.join('-')}-${today()}.json`,
         JSON.stringify(f, null, 1), 'application/json');
       toast('File scaricato');
     };
@@ -214,18 +214,14 @@ function sheetScambio() {
   const imp = el('button', 'btn wide pri', 'Carica un file');
   imp.style.marginTop = '12px';
   imp.onclick = () => {
-    const i = el('input');
-    i.type = 'file'; i.accept = '.json,application/json';
-    i.onchange = () => {
-      const file = i.files[0]; if (!file) return;
+    scegliFile('.json,application/json', file => {
       const r = new FileReader();
       r.onload = () => {
         try { sheetCaricaScambio(JSON.parse(r.result)); }
         catch (e) { toast('File non valido: ' + (e.message || 'illeggibile')); }
       };
       r.readAsText(file);
-    };
-    i.click();
+    });
   };
   w.append(imp);
 

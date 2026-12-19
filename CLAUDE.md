@@ -1,4 +1,9 @@
-# Dieta — PWA per il piano di ricomposizione
+# Breek — PWA per il piano di ricomposizione
+
+Fino a dicembre 2026 si chiamava **Dieta**, e dentro resta cosi': chiavi
+`dieta.v1:*` e `dieta.profili`, database `dieta-foto` e `dieta-copie`, formati
+`dieta-foto/1` e `dieta-scambio/1`, cache `dieta-vN`, indirizzo `/dieta/`.
+**Non rinominarli**: si perderebbero dati, backup e installazioni.
 
 App web installabile su iPhone da Safari ("Aggiungi alla schermata Home"), senza
 App Store. **Nessun build step, nessuna dipendenza, nessun backend**: vanilla JS,
@@ -200,8 +205,12 @@ test.html / test.js   controlli fissi
   prodotti vegetali e selenio dei cereali restano fuori dalla tabella di
   proposito (valori americani). Stare sotto il riferimento non e' una carenza.
 - **Il rango** (`rangoAttuale()`): punti presi su punti possibili negli ultimi
-  28 giorni chiusi, non un totale che sale e basta. Un giorno di piano vale
-  `x`, un allenamento `y` (`S.settings.rango`). Non deve mai premiare il
+  28 giorni chiusi, non un totale che sale e basta. Le regole sono
+  **uniche e non si regolano**: un giorno di piano vale 10, un allenamento 20,
+  le sedute vengono dal programma. Una settimana chiusa sotto la meta' dei punti
+  possibili **toglie** quanto manca alla meta' (`rangoPersi()`); non toglie
+  niente se dentro c'e' una pausa o un acciacco di livello 2 o 3, se e' in
+  corso, o se e' la prima cominciata a meta'. Non deve mai premiare il
   mangiare meno, l'allenarsi oltre le sedute della settimana o il non
   fermarsi quando si e' malati: il giorno pieno e' quello vicino al target, il
   tetto e' per settimana, i giorni in pausa escono dal conto.
@@ -301,6 +310,8 @@ c'e' gia' due dita sotto si toglie.
   mano in `logo.js`. Se cambia il disegno dell'icona cambia anche il nome dei
   file in `icons/`, o iOS ridà la vecchia. Le lettere del marchio
   (`logoScritta()`) servono **solo al nome**: il resto dell'app e' `--sans`.
+- **Un file si sceglie con `scegliFile()`**, e senza nessun `await` prima: iOS
+  apre la galleria solo dentro il tocco, e altrimenti non succede niente.
 - Icone ricopiate da Feather/Lucide/Tabler (stessa griglia 24×24), mai da CDN.
 - Toccare una riga la **apre**, non la cancella. L'editor di una riga torna al
   foglio da cui si è arrivati.

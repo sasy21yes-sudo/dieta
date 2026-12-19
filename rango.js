@@ -1,9 +1,13 @@
 /* Il rango: punti per il piano seguito, punti per gli allenamenti fatti.
  *
- * Un giorno di piano vale `x` punti, un allenamento ne vale `y`; x e y li
- * decide l'utente. Il rango non e' il totale accumulato — quello puo' solo
- * salire, e dopo sei mesi non dice piu' niente — ma la quota di punti presi su
+ * Le regole sono **uguali per tutti e non si regolano**: un giorno di piano vale
+ * 10 punti, un allenamento 20. Un punteggio che ognuno si aggiusta non misura
+ * niente. Il rango non e' il totale accumulato, ma la quota di punti presi su
  * quelli possibili negli ultimi 28 giorni chiusi: sale e scende con la costanza.
+ *
+ * **Una settimana negativa toglie punti.** E' quella chiusa sotto la meta' dei
+ * punti possibili, e toglie quanto manca alla meta': niente gradino, sotto di
+ * poco costa poco. Con una pausa o un infortunio dentro non toglie niente.
  *
  * Tre cose che i punti non devono mai premiare:
  * - **mangiare meno**: il giorno pieno e' quello vicino al target, o quello con
@@ -15,7 +19,7 @@
 'use strict';
 
 const RANGO_GG = 28;
-const RANGO_BASE = { x: 10, y: 20 };
+const RANGO_X = 10, RANGO_Y = 20, RANGO_META = 0.5;
 /* La scala e' quella degli atleti greci. Il gladiatore non c'e' perche' e'
    romano: al suo posto, come combattente, c'e' il pancraziaste. */
 const RANGHI = [
@@ -28,10 +32,14 @@ const RANGHI = [
   { min: 0, n: 'Efebo', d: 'Ad Atene, il giovane di diciotto anni che cominciava l\'addestramento.' }
 ];
 
+/**
+ * Le regole, con le sedute della settimana: i giorni che hanno una scheda nel
+ * programma, o quelle che fai di solito. Il programma viene prima perche'
+ * l'abitudine cala insieme a chi smette, e il metro si abbasserebbe da solo.
+ */
 function rangoConf(k = today()) {
-  const r = S.settings?.rango || {};
-  return { x: r.x > 0 ? r.x : RANGO_BASE.x, y: r.y > 0 ? r.y : RANGO_BASE.y,
-           sedute: r.sedute > 0 ? r.sedute : seduteAttese(k) };
+  const prog = Object.values(gymSettimana() || {}).filter(Boolean).length;
+  return { x: RANGO_X, y: RANGO_Y, programma: prog > 0, sedute: Math.min(6, prog || seduteAttese(k)) };
 }
 
 /**
@@ -84,16 +92,43 @@ function rangoInizio() {
   return gg[0] || null;
 }
 
+/** Fermo per forza: in pausa, o con un dolore che limita o un infortunio (non un fastidio). */
+const rangoFermo = k => inPausa(k) || acciacchiAttivi(k).some(a => a.livello >= 2);
+
+/**
+ * Quanto toglie la settimana che comincia il lunedi' `l`. Si giudica solo
+ * intera e chiusa: quella in corso e la prima, cominciata a meta', no.
+ */
+function rangoPersi(l, conf, k = today(), inizio = rangoInizio()) {
+  const gg = [0, 1, 2, 3, 4, 5, 6].map(j => addDays(l, j));
+  const no = { persi: 0, fermo: false };
+  if (!inizio || l < inizio || gg[6] >= k) return no;
+  const p = puntiRango(gg, conf), manca = RANGO_META * (p.pianoMax + p.gymMax) - p.piano - p.gym;
+  if (manca <= 0) return no;
+  return gg.some(rangoFermo) ? { persi: 0, fermo: true } : { persi: manca, fermo: false };
+}
+
 /** Il rango di adesso, sugli ultimi 28 giorni chiusi. */
 function rangoAttuale(k = today()) {
   const conf = rangoConf(k), inizio = rangoInizio();
   const giorni = windowDays(k, RANGO_GG).filter(g => inizio && g >= inizio);
   const p = puntiRango(giorni, conf);
+  /* La finestra scorre ogni giorno e le settimane no: di una settimana a cavallo
+     pesa solo la parte che c'e' dentro, o il rango salterebbe di lunedi'. */
+  const dentro = {};
+  for (const g of giorni) dentro[rangoLunedi(g)] = (dentro[rangoLunedi(g)] || 0) + 1;
+  let persi = 0, negative = 0;
+  for (const [l, n] of Object.entries(dentro)) {
+    const q = rangoPersi(l, conf, k, inizio).persi * n / 7;
+    if (q > 0) { persi += q; negative++; }
+  }
+  const max = p.pianoMax + p.gymMax, netti = Math.max(0, p.piano + p.gym - persi);
+  Object.assign(p, { persi, negative, punti: Math.round(netti), quota: max > 0 ? Math.min(1, netti / max) : 0 });
   if (p.giorni < 7) return { ...p, conf, ok: false, mancano: 7 - p.giorni };
   const i = RANGHI.findIndex(r => p.quota >= r.min);
   const su = RANGHI[i - 1] || null;
   return { ...p, conf, ok: true, nome: RANGHI[i].n, grado: RANGHI.length - i, su,
-           alProssimo: su ? Math.max(1, Math.ceil(su.min * (p.pianoMax + p.gymMax) - p.piano - p.gym)) : 0 };
+           alProssimo: su ? Math.max(1, Math.ceil(su.min * max - netti)) : 0 };
 }
 
 /** Dove sei e cosa manca, in una riga. */
@@ -123,13 +158,18 @@ function classificaSettimane(k = today(), n = 52) {
   const out = [];
   for (let i = 0, l = rangoLunedi(k); i < n && addDays(l, 6) >= inizio; i++, l = addDays(l, -7)) {
     const gg = [];
-    for (let j = 0; j < 7; j++) { const g = addDays(l, j); if (g <= k) gg.push(g); }
+    for (let j = 0; j < 7; j++) { const g = addDays(l, j); if (g <= k && g >= inizio) gg.push(g); }
     const p = puntiRango(gg, conf);
     // una settimana intera in pausa non e' una settimana persa
-    if (p.giorni) out.push({ ...p, da: l, a: addDays(l, 6), corso: i === 0 });
+    if (!p.giorni) continue;
+    const q = rangoPersi(l, conf, k, inizio);
+    out.push({ ...p, ...q, punti: Math.round(p.piano + p.gym - q.persi), da: l, a: addDays(l, 6), corso: i === 0 });
   }
   return out.sort((a, b) => b.punti - a.punti || (a.da < b.da ? 1 : -1));
 }
+
+/** Il totale, dalla prima settimana a oggi: le negative lo abbassano, ma mai sotto zero. */
+const rangoTotale = L => [...L].sort((a, b) => a.da < b.da ? -1 : 1).reduce((t, x) => Math.max(0, t + x.punti), 0);
 
 /* ------------------------------------------------------------- la carta */
 function rangoGradi(grado) {
@@ -160,7 +200,9 @@ function cardRango(k = today()) {
       barra(usaPiano() ? 'Piano alimentare' : 'Alimentazione', r.piano, r.pianoMax,
         `${nf(r.conf.x)} punti per un giorno pieno`)
       + barra('Allenamenti', r.gym, r.gymMax,
-        `${r.allenati} ${r.allenati === 1 ? 'fatto' : 'fatti'}, ${nf(r.conf.sedute)} a settimana bastano`)));
+        `${r.allenati} ${r.allenati === 1 ? 'fatto' : 'fatti'}, ${nf(r.conf.sedute)} a settimana bastano`)
+      + (r.persi >= .5 ? `<div class="rg-b"><span class="l">Settimane negative</span><span class="v giu">−${nf(r.persi)}</span>
+        <span class="d">${r.negative === 1 ? 'una chiusa' : r.negative + ' chiuse'} sotto la metà dei punti</span></div>` : '')));
   }
   if (typeof streak === 'function') c.append(bloccoFiamma(streak(k), true));
   const b = el('button', 'btn wide', 'Le tue settimane e i punti');
@@ -190,42 +232,30 @@ function sheetRango(k = today()) {
   if (!L.length) w.append(el('p', 'muted', 'Compaiono appena registri qualcosa.'));
   else {
     const pos = L.findIndex(x => x.corso);
-    const mas = L[0].punti || 1;
+    const mas = Math.max(1, L[0].punti);
     const riga = (x, i) => {
       w.append(el('div', 'rg-s' + (x.corso ? ' ora' : ''),
         `<span class="n">${i + 1}</span>
-         <span class="q">${x.corso ? 'Questa settimana' : esc(revEtichetta({ da: x.da, a: x.a }))}</span>
-         <span class="p">${nf(x.punti)}</span>
-         <span class="t"><i style="width:${(x.punti / mas * 100).toFixed(1)}%"></i></span>`));
+         <span class="q">${x.corso ? 'Questa settimana' : esc(revEtichetta({ da: x.da, a: x.a }))}${x.fermo ? '<em>fermo, niente tolto</em>' : ''}</span>
+         <span class="p${x.punti < 0 ? ' giu' : ''}">${x.punti < 0 ? '−' : ''}${nf(Math.abs(x.punti))}</span>
+         <span class="t"><i style="width:${Math.max(0, x.punti / mas * 100).toFixed(1)}%"></i></span>`));
     };
     L.slice(0, 8).forEach(riga);
     if (pos >= 8) riga(L[pos], pos);
-    const tot = L.reduce((a, x) => a + x.punti, 0);
-    w.append(el('p', 'hint', `${nf(tot)} punti in ${L.length} ${L.length === 1 ? 'settimana' : 'settimane'}.`
+    const neg = L.filter(x => x.persi > 0).length;
+    w.append(el('p', 'hint', `${nf(rangoTotale(L))} punti in ${L.length} ${L.length === 1 ? 'settimana' : 'settimane'}`
+      + (neg ? `, già tolti quelli di ${neg === 1 ? 'una settimana negativa' : neg + ' settimane negative'}.` : '.')
       + (pos > 0 ? ` Questa è ${pos + 1}ª, e non è finita.` : '')));
   }
 
-  w.append(el('h3', 'mic-h', 'Quanto valgono'));
-  const cursore = (id, lab, val, min, max, step, u) => {
-    const f = el('div', 'field cursore',
-      `<label><span>${lab}</span><b>${nf(val)} ${u}</b></label>
-       <input type="range" min="${min}" max="${max}" step="${step}" value="${val}" aria-label="${lab}">`);
-    const i = f.querySelector('input');
-    i.oninput = () => { f.querySelector('b').textContent = `${nf(+i.value)} ${u}`; };
-    // si riscrive quando lasci il cursore: ridisegnare mentre trascini lo toglie da sotto il dito
-    i.onchange = () => {
-      S.settings.rango = { ...(S.settings.rango || {}), [id]: +i.value };
-      save(); route(); sheetRango(k);
-    };
-    w.append(f);
-  };
-  cursore('x', 'Un giorno di piano seguito', conf.x, 5, 50, 5, 'punti');
-  cursore('y', 'Un allenamento', conf.y, 5, 50, 5, 'punti');
-  cursore('sedute', 'Allenamenti a settimana', conf.sedute, 1, 7, 1, '');
-  w.append(el('p', 'note', 'Cambiandoli si ricalcola anche il passato. Un giorno è pieno se spunti tutti i pasti '
-    + 'del piano, o se arrivi vicino al target mangiando altro; altrimenti vale in proporzione. '
-    + 'Oltre gli allenamenti della settimana non ci sono altri punti, quindi riposare non costa niente. '
-    + 'I giorni in pausa non contano.'));
+  w.append(el('h3', 'mic-h', 'Come si contano'));
+  const regola = (lab, v, d, giu) => `<div class="rg-b"><span class="l">${lab}</span><span class="v${giu ? ' giu' : ''}">${v}</span><span class="d">${d}</span></div>`;
+  w.append(el('div', 'rg-bb',
+    regola('Un giorno di piano seguito', '+' + RANGO_X, 'Tutti i pasti spuntati, o vicino al target mangiando altro. Altrimenti in proporzione.')
+    + regola('Un allenamento', '+' + RANGO_Y, `Fino a ${nf(conf.sedute)} a settimana, ${conf.programma ? 'come nel tuo programma' : 'quanti ne fai di solito'}. Riposare non costa niente.`)
+    + regola('Una settimana negativa', 'toglie', 'Se chiudi sotto la metà dei punti possibili, perdi quelli che mancano alla metà.', true)
+    + regola('Pausa o infortunio', '0', 'Con una pausa, un dolore o un infortunio segnato, quella settimana non toglie niente.')));
+  w.append(el('p', 'note', 'Le regole sono uguali per tutti e non si cambiano.'));
   const b = el('button', 'btn wide pri', 'Chiudi');
   b.style.marginTop = '14px';
   b.onclick = closeSheet;

@@ -696,14 +696,7 @@ function bilComandi() {
 /* I comandi cambiano altezza, e il palco con loro. */
 function bilMisuraDopo() { requestAnimationFrame(() => bilMisura()); }
 
-function bilScegliFile(fn) {
-  const i = el('input');
-  i.type = 'file'; i.accept = 'video/*'; i.hidden = true;
-  document.body.append(i);          // su iOS un input fuori pagina puo' non aprirsi
-  i.onchange = () => { const f = i.files?.[0]; i.remove(); if (f) fn(f); };
-  i.addEventListener('cancel', () => i.remove());
-  i.click();
-}
+const bilScegliFile = fn => scegliFile('video/*', fn);
 
 /* ------------------------------------------------------------ l'inseguimento */
 function bilParti() {

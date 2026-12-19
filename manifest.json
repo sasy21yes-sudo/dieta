@@ -1,6 +1,6 @@
 {
-  "name": "Dieta — ricomposizione",
-  "short_name": "Dieta",
+  "name": "Breek",
+  "short_name": "Breek",
   "start_url": "./index.html#/oggi",
   "scope": "./",
   "display": "standalone",

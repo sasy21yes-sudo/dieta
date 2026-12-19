@@ -1,4 +1,4 @@
-/* Dieta — PWA offline per il piano vegano di ricomposizione.
+/* Breek — PWA offline per il piano vegano di ricomposizione.
    Nessuna dipendenza, nessun build step. Stato in localStorage. */
 'use strict';
 
@@ -98,6 +98,7 @@ const usaHyrox = () => moduli().hyrox === true;
 function normalize() {
   S.log ||= {}; S.spesa ||= {}; S.dispensa ||= {}; S.settings ||= { start: today() };
   S.settings.pause ||= [];
+  delete S.settings.rango;          // i punti non si regolano piu'
   S.model ||= {}; S.model.prev ||= []; S.prodotti ||= [];
   S.palestra ||= {}; S.palestra.sessioni ||= {}; S.palestra.esercizi ||= [];
   // Le sedute a zero serie sono la traccia di un tocco, non di un
@@ -1234,7 +1235,7 @@ function riassuntoBackup(o) {
 function exportBackup() {
   const o = esportabile();
   const n = Object.keys(o.stati).length;
-  download('dieta-backup-' + today() + '.json', JSON.stringify(o, null, 1),
+  download('breek-backup-' + today() + '.json', JSON.stringify(o, null, 1),
            'application/json');
   S.settings.backup = today(); save();
   return n;
@@ -2034,6 +2035,20 @@ function sheet(html) {
   $('#sheet').hidden = false;
 }
 function closeSheet() { $('#sheet').hidden = true; }
+
+/**
+ * Fa scegliere un file. Su iOS servono due cose: l'input **dentro la pagina**
+ * (fuori puo' non aprirsi, o perdere la scelta) e la chiamata **dentro il
+ * tocco**, senza nessun `await` prima.
+ */
+function scegliFile(accept, fn) {
+  const i = el('input');
+  i.type = 'file'; i.accept = accept; i.hidden = true;
+  document.body.append(i);
+  i.onchange = () => { const f = i.files?.[0]; i.remove(); if (f) fn(f); };
+  i.addEventListener('cancel', () => i.remove());
+  i.click();
+}
 
 /**
  * Le sostituzioni, e il bottone che le applica davvero.
@@ -3943,8 +3958,8 @@ function shoppingList() {
 /* ------------------------------------------------ calendario (notifiche) */
 function icsFile() {
   const pad = n => String(n).padStart(2, '0');
-  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dieta//IT',
-             'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Dieta'];
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Breek//IT',
+             'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Breek'];
   const DAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
   const base = new Date(); base.setHours(0, 0, 0, 0);
   const monday = new Date(base); monday.setDate(base.getDate() - dayIdx(base));
@@ -4336,9 +4351,7 @@ function sheetMenu() {
 
   vai('carica', 'Importa un backup',
     'Prima ti mostra cosa contiene il file, poi chiede conferma.', () => {
-      const i = el('input'); i.type = 'file'; i.accept = '.json,application/json';
-      i.onchange = () => {
-        const f = i.files[0]; if (!f) return;
+      scegliFile('.json,application/json', f => {
         const r = new FileReader();
         r.onload = () => {
           try {
@@ -4349,8 +4362,7 @@ function sheetMenu() {
           } catch (e) { toast('File non valido: ' + (e.message || 'illeggibile')); }
         };
         r.readAsText(f);
-      };
-      i.click();
+      });
     });
 
   /* Che le foto restino fuori dal backup era scritto in fondo al foglio
@@ -4372,7 +4384,7 @@ function sheetMenu() {
   tit('L\'app');
   vai('calendario', 'Promemoria nel Calendario',
     'Un file .ics con pasti, integratori, pesata e revisione.',
-    () => { download('dieta-promemoria.ics', icsFile(), 'text/calendar');
+    () => { download('breek-promemoria.ics', icsFile(), 'text/calendar');
             toast('Aprilo con Calendario'); });
 
   vai('telefono', 'Passi e sonno dal telefono',

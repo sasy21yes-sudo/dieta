@@ -653,7 +653,7 @@ function trovato(code, onValori) {
    L'archivio e' collaborativo: i valori li inseriscono le persone, e sbagliano.
    Per questo ogni risultato passa da coerenza() prima di essere mostrato. */
 
-const OFF_UA = 'Dieta-PWA/1.0 (app personale, nessuna raccolta dati)';
+const OFF_UA = 'Breek-PWA/1.0 (app personale, nessuna raccolta dati)';
 
 /**
  * I macro tornano con le calorie dichiarate?

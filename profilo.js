@@ -32,22 +32,22 @@ function fotoProfiloScorda() {
 }
 
 function fotoProfiloScegli() {
-  const i = el('input');
-  i.type = 'file'; i.accept = 'image/*';
-  i.onchange = async () => {
-    const file = i.files[0]; if (!file) return;
+  scegliFile('image/*', async file => {
     try {
       const { blob, w, h } = await comprimi(file, 900);
       alliApri([{ id: fotoProfiloId(), tipo: 'profilo', giorno: today(), posa: null, blob, w, h, peso: null }],
         0, false, { tondo: true, nuovo: true });
     } catch { toast('Non riesco a leggere l\'immagine'); }
-  };
-  i.click();
+  });
 }
 
-async function sheetFotoProfilo() {
-  const f = await fotoDi(fotoProfiloId()).catch(() => null);
-  if (!f) { fotoProfiloScegli(); return; }
+/**
+ * Qui non si aspetta l'archivio. iOS apre la galleria solo **dentro** il tocco:
+ * un `await` su IndexedDB prima del click, e il tocco non fa niente, senza
+ * errori. Se la foto c'e' lo sa gia' il medaglione che si sta toccando.
+ */
+function sheetFotoProfilo() {
+  if (_fotoProf?.id === fotoProfiloId() && !_fotoProf.url) { fotoProfiloScegli(); return; }
   const w = el('div');
   w.append(el('h2', 'sec', 'Foto del profilo'));
   w.lastChild.style.marginTop = '0';
@@ -56,9 +56,12 @@ async function sheetFotoProfilo() {
     x.style.marginTop = '8px'; x.onclick = fn; w.append(x);
   };
   b('Scegline un\'altra', 'pri', fotoProfiloScegli);
-  b('Inquadrala meglio', '', () => alliApri([f], 0, false, { tondo: true }));
+  b('Inquadrala meglio', '', async () => {
+    const f = await fotoDi(fotoProfiloId()).catch(() => null);
+    if (f) alliApri([f], 0, false, { tondo: true }); else toast('Non c\'è ancora una foto');
+  });
   b('Togli la foto', '', async () => {
-    await fotoElimina(f.id); fotoProfiloScorda(); closeSheet(); route(); toast('Foto tolta');
+    await fotoElimina(fotoProfiloId()); fotoProfiloScorda(); closeSheet(); route(); toast('Foto tolta');
   });
   w.append(el('p', 'note', 'Resta su questo telefono. Si salva insieme alle altre foto, non nel backup del diario.'));
   sheet(w);
@@ -255,7 +258,7 @@ function sheetScala(k = today()) {
   w.append(el('h2', 'sec', 'La scala degli atleti'));
   w.lastChild.style.marginTop = '0';
   w.append(el('p', 'muted', r.ok
-    ? `Negli ultimi ${RANGO_GG} giorni hai preso il ${Math.floor(r.quota * 100)}% dei punti possibili.`
+    ? `Negli ultimi ${RANGO_GG} giorni hai il ${Math.floor(r.quota * 100)}% dei punti possibili${r.persi >= .5 ? ', tolti quelli delle settimane negative' : ''}.`
     : 'Il rango è la quota di punti presi su quelli possibili negli ultimi 28 giorni.'));
   RANGHI.forEach((x, i) => {
     const g = RANGHI.length - i, ora = r.ok && g === r.grado;

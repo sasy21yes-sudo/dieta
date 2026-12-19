@@ -326,7 +326,7 @@ async function condividiCartolina(rec) {
   const cv = disegnaCartolina(rec);
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
   if (!blob) { toast('Non riesco a generare l\'immagine'); return; }
-  const file = new File([blob], `dieta-${rec.tipo}-${(rec.quando || '').slice(0, 10)}.png`,
+  const file = new File([blob], `breek-${rec.tipo}-${(rec.quando || '').slice(0, 10)}.png`,
     { type: 'image/png' });
   try {
     if (navigator.canShare?.({ files: [file] })) {

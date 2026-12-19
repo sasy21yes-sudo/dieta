@@ -6933,3 +6933,28 @@ a chi ne aveva decine nell'altro file. `cartaFotoMancanti()` usa il conteggio
 che viaggia nel backup (`nFoto`) per dire che mancano e da dove si rimettono.
 L'indirizzo del file da scaricare durava quattro secondi: su iPhone si sceglie
 dove salvarlo dopo, e quello delle foto e' grande.
+
+### Dieta diventa Breek
+
+Greek e brick. Cambia quello che si legge: titolo, nome sotto l'icona, firma,
+calendario, nomi dei file esportati. Non cambiano le chiavi, i database, i
+formati, la cache e l'indirizzo: sono il posto dove stanno i dati di chi l'app
+ce l'ha gia'. Il nome sotto l'icona iOS lo prende quando si aggiunge l'app.
+
+### La foto del profilo non si caricava
+
+`sheetFotoProfilo()` leggeva l'archivio con un `await` e poi apriva la galleria.
+iOS la apre solo dentro il tocco, e dopo un'attesa su IndexedDB il tocco e'
+finito: non succedeva niente, nemmeno un errore. Sul computer funzionava anche
+in WebKit, quindi il controllo in `test.js` non guarda se si apre, ma se il
+click parte nello stesso giro. In piu' l'input era fuori dalla pagina, come in
+altri tre punti: adesso passano tutti da `scegliFile()`.
+
+### I punti non si regolano, e si possono perdere
+
+I tre cursori lasciavano a ognuno il suo metro, e un punteggio che ti aggiusti
+da solo non misura niente. Ora le regole sono fisse. Una settimana chiusa sotto
+la meta' dei punti possibili toglie quanto manca alla meta': cosi' non c'e' un
+gradino fra 51% e 49%. Le sedute attese si leggono prima dal programma, perche'
+l'abitudine cala insieme a chi smette e la settimana negativa non arriverebbe
+mai. Un fastidio non salva la settimana, un dolore o un infortunio si'.

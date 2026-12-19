@@ -662,8 +662,9 @@ function casiRango() {
   const log = (n, f) => Object.fromEntries(gg(n).map((k, i) => [k, f(k, i)]).filter(x => x[1]));
   const libero = { moduli: { piano: false, hyrox: false } };
   const T = DBASE.target.kcal;
+  const prog = () => ({ settimana: { 0: 'a', 2: 'a', 4: 'a' } });
 
-  stato({ log: log(28, () => reg(T)), settings: { ...libero, rango: { x: 10, y: 20, sedute: 3 } } });
+  stato({ log: log(28, () => reg(T)), settings: libero, palestra: prog() });
   for (const k of gg(28)) if ([0, 2, 4].includes(dayIdx(k))) S.log[k].allenamento = true;
   let r = rangoAttuale();
   verifica('rango: target e tre sedute su tre fanno il massimo', r.ok && r.nome === 'Eroe' && vicino(r.quota, 1, .02), r.quota);
@@ -682,11 +683,43 @@ function casiRango() {
 
   stato({ log: log(3, () => reg(T)), settings: libero });
   verifica('rango: con tre giorni non c\'e\' ancora', rangoAttuale().ok === false && rangoAttuale().mancano === 4);
-  stato({ log: log(10, () => reg(T)), settings: { ...libero, rango: { x: 10, y: 20, sedute: 3 } } });
+  stato({ log: log(10, () => reg(T)), settings: libero, palestra: prog() });
   verifica('rango: prima di cominciare non si perdono punti', rangoAttuale().giorni === 10);
   const C = classificaSettimane();
   verifica('rango: le settimane sono in ordine di punti, e una e\' quella in corso',
     C.every((x, i) => !i || C[i - 1].punti >= x.punti) && C.filter(x => x.corso).length === 1);
+
+  // le regole sono uguali per tutti: quelle salvate da una versione vecchia non contano
+  S.settings.rango = { x: 50, y: 5, sedute: 1 };
+  verifica('rango: i punti non si regolano', rangoConf().x === 10 && rangoConf().y === 20 && rangoConf().sedute === 3);
+  normalize();
+  verifica('rango: le regole vecchie si buttano', !('rango' in S.settings));
+
+  // quattro settimane piene, tranne la penultima chiusa, vuota
+  const lun = rangoLunedi(today()), vuota = addDays(lun, -14);
+  const buca = () => {
+    stato({ log: Object.fromEntries(lastDays(addDays(today(), -1), 40).filter(g => g < vuota || g > addDays(vuota, 6))
+      .map(g => [g, { ...reg(T), allenamento: [0, 2, 4].includes(dayIdx(g)) }])), settings: libero, palestra: prog() });
+  };
+  const sett = () => classificaSettimane().find(x => x.da === vuota);
+  buca();
+  verifica('rango: una settimana vuota toglie la metà dei suoi punti', sett().punti === -65, sett().punti);
+  const senza = puntiRango(windowDays(today(), RANGO_GG), rangoConf());
+  verifica('rango: la settimana negativa abbassa anche il rango', rangoAttuale().persi > 0
+    && rangoAttuale().quota < senza.quota, rangoAttuale().quota + ' contro ' + senza.quota);
+  const conPersi = rangoTotale(classificaSettimane());
+  S.palestra.acciacchi = [{ id: 'i', mus: 'petto', livello: 3, dal: addDays(vuota, 2), al: addDays(vuota, 4) }];
+  verifica('rango: con un infortunio non toglie niente', sett().punti === 0 && sett().fermo && rangoAttuale().persi === 0);
+  verifica('rango: e il totale risale', rangoTotale(classificaSettimane()) === conPersi + 65);
+  S.palestra.acciacchi[0].livello = 1;
+  verifica('rango: un fastidio non basta', sett().punti === -65);
+  S.palestra.acciacchi = []; S.settings.pause = [{ dal: addDays(vuota, 1), al: addDays(vuota, 2) }];
+  verifica('rango: con una pausa non toglie niente', sett().persi === 0);
+  buca(); delete S.log[addDays(lun, -1)]; for (const g of settimanaInCorso()) delete S.log[g];
+  verifica('rango: la settimana in corso non toglie niente', classificaSettimane().find(x => x.corso).punti === 0);
+  stato({ log: { [addDays(lun, -5)]: reg(T) }, settings: libero, palestra: prog() });
+  verifica('rango: la prima settimana, cominciata a metà, non toglie niente', classificaSettimane().every(x => x.punti >= 0));
+  verifica('rango: il totale non va sotto zero', rangoTotale([{ da: 'a', punti: 20 }, { da: 'b', punti: -65 }, { da: 'c', punti: 10 }]) === 10);
 
   // con il piano: i pasti spuntati, in proporzione
   stato({});
@@ -882,6 +915,18 @@ function casiProfilo() {
   verifica('vetrina: svuotata resta vuota', badgeVetrina().length === 0);
   const c = cardRiepilogo();
   verifica('riepilogo: cornice, rango e tre posti', !!c.querySelector('.cor') && c.querySelectorAll('.rie-b > button').length === 3);
+  // iOS apre la galleria solo dentro il tocco: il click deve partire subito, con l'input nella pagina
+  const vero = HTMLInputElement.prototype.click, messi = [], prec = _fotoProf;
+  HTMLInputElement.prototype.click = function () { messi.push(this.isConnected && this.accept); };
+  _fotoProf = { id: fotoProfiloId(), url: null };
+  sheetFotoProfilo();
+  verifica('foto profilo: la galleria si apre nello stesso tocco', messi.join() === 'image/*', messi.join());
+  _fotoProf = { id: fotoProfiloId(), url: 'data:,' };
+  sheetFotoProfilo(); document.querySelector('#sheet-body .btn').click();
+  verifica('foto profilo: anche per cambiarla', messi.length === 2 && messi[1] === 'image/*', messi.join());
+  HTMLInputElement.prototype.click = vero; _fotoProf = prec; closeSheet();
+  document.querySelectorAll('body > input[type=file]').forEach(x => x.remove());
+
   const v = document.createElement('div'); sezProfilo(v);
   verifica('chi sei: c\'è il riepilogo e non più le foto dei progressi', !!v.querySelector('.rie') && !/Come ti vedi cambiare/.test(v.textContent));
 }

@@ -298,8 +298,8 @@ function cartaFotoMancanti() {
   c.append(el('h2', 'sec', n === 1 ? 'Manca la tua foto' : `Mancano le tue ${n} foto`));
   c.lastChild.style.marginTop = '0';
   c.append(el('p', 'muted', 'Il backup porta i dati, le foto stanno in un altro file. Aprendo la vecchia '
-    + 'app: menu ⋯, «Le foto, a parte», «Salva le foto». Poi rimetti qui quel file, che si chiama '
-    + '<strong>dieta-foto</strong> con la data.'));
+    + 'app: menu ⋯, «Le foto, a parte», «Salva le foto». Poi rimetti qui quel file, che nel nome '
+    + 'ha <strong>foto</strong> e la data.'));
   const b = el('button', 'btn wide pri', 'Rimetti le foto da un file');
   b.style.marginTop = '10px';
   b.onclick = () => sheetFotoBackup();
@@ -402,7 +402,7 @@ function sheetScatto(f, url, mie = [f]) {
 
   const sc = el('button', 'btn wide', 'Salva sul telefono');
   sc.onclick = async () => {
-    const nome = `dieta-${f.posa}-${f.giorno}.jpg`;
+    const nome = `breek-${f.posa}-${f.giorno}.jpg`;
     // se la firma non riesce la foto esce lo stesso: e' lei che serve
     logoConsegna(await logoFirmaFoto(f.blob).catch(() => f.blob), nome);
   };
@@ -533,7 +533,7 @@ async function fotoEsporta() {
     // non si potrebbe piu' tornare indietro
     ...(f.orig ? { orig: await bloB64(f.orig), ow: f.ow, oh: f.oh, reg: f.reg } : {})
   });
-  download('dieta-foto-' + today() + '.json',
+  download('breek-foto-' + today() + '.json',
     JSON.stringify({ formato: FOTO_FMT, quando: today(), n: scatti.length, scatti }),
     'application/json');
   return scatti.length;
@@ -591,9 +591,7 @@ async function sheetFotoBackup() {
   const imp = el('button', 'btn wide', 'Rimetti le foto da un file');
   imp.style.marginTop = '8px';
   imp.onclick = () => {
-    const i = el('input'); i.type = 'file'; i.accept = '.json,application/json';
-    i.onchange = () => {
-      const f = i.files[0]; if (!f) return;
+    scegliFile('.json,application/json', f => {
       const r = new FileReader();
       r.onload = async () => {
         try {
@@ -606,8 +604,7 @@ async function sheetFotoBackup() {
         } catch (e) { toast('File non valido: ' + (e.message || 'illeggibile')); }
       };
       r.readAsText(f);
-    };
-    i.click();
+    });
   };
   w.append(imp);
   w.append(el('p', 'note',

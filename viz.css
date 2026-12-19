@@ -2646,6 +2646,8 @@ button.btn:disabled{opacity:.4}
 .rg-b .t,.rg-s .t,.mic-r .b{display:block;height:6px;border-radius:3px;background:var(--wash);overflow:hidden}
 .rg-b .t i,.rg-s .t i,.mic-r .b i{display:block;height:100%;border-radius:3px;background:var(--pine)}
 .rg-b .d{font-size:12px;color:var(--ink-3)}
+.rg-b .v.giu,.rg-s .p.giu{color:var(--amber)}
+.rg-s .q em{display:block;font-style:normal;font-size:12px;color:var(--ink-3)}
 .rg-riga{display:flex;align-items:center;gap:10px;width:100%;border:0;text-align:left;
   font:inherit;color:inherit;cursor:pointer}
 .rg-riga b{font-size:15px;font-weight:600}

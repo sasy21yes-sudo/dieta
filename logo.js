@@ -16,7 +16,7 @@
  */
 'use strict';
 
-const LOGO_NOME = 'Dieta';
+const LOGO_NOME = 'Breek';
 const LOGO = {
   w: 866, h: 1233,
   sagoma: 'M 550 2 C 542 -0 533 -1 524 0 C 514 1 505 4 495 7 C 487 10 479 14 471 18 C 465 22 460 25 454 30 '
