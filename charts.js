@@ -1263,28 +1263,27 @@ function viewDati(v) {
      guardare, non uno in piu'. */
 
   /* --- composizione --- */
-  /* Dove c'e' una bioimpedenza vince lei: il giorno in cui e' stata fatta e'
-     l'unico in cui questo grafico ha una misura invece di una stima, e
-     coprirla con la formula butterebbe via il dato migliore della serie. */
+  /* Uno strumento solo per tutta la serie. La bioimpedenza da' il **livello**
+     — la formula si sposta di `scartoBia()` — e il metro il movimento: messe
+     una accanto all'altra giorno per giorno disegnavano uno scalino di chili
+     di muscolo che era la differenza fra due strumenti. */
+  const fresca = !!ultimaBia(k)?.fresca, scarto = scartoBia(k);
+  const colMetro = giorni.some(d => S.log[d]?.misure?.vita != null && S.log[d]?.misure?.collo != null);
   const comp = giorni.map(d => {
     const w = weightMA(d);
     if (w == null) return null;
-    const misurata = S.log[d]?.bia?.bf;
-    let bf = misurata > 0 ? misurata : null;
-    if (bf == null) {
-      const vv = S.log[d]?.misure?.vita, cc = S.log[d]?.misure?.collo;
-      if (vv == null || cc == null) return null;
-      bf = bodyFat(vv, cc, D.profilo.altezza_cm, D.profilo.sesso,
-        S.log[d]?.misure?.fianchi);
-    }
+    const misurata = S.log[d]?.bia?.bf, vv = S.log[d]?.misure?.vita, cc = S.log[d]?.misure?.collo;
+    let bf = vv == null || cc == null ? null
+      : bodyFat(vv, cc, D.profilo.altezza_cm, D.profilo.sesso, S.log[d]?.misure?.fianchi);
+    if (bf != null) bf += scarto;
+    else if (misurata > 0 && (fresca || !colMetro)) bf = misurata;
     if (bf == null) return null;
     return { magra: w * (1 - bf / 100), grassa: w * bf / 100 };
   });
-  const quanteBia = giorni.filter(d => S.log[d]?.bia?.bf > 0).length;
   v.append(chartStack({
     titolo: 'Composizione stimata',
     sub: 'Serve peso, vita e collo nello stesso giorno. Stima da formula: ±3–4 punti.'
-      + (quanteBia ? ` Nei ${quanteBia === 1 ? 'giorno' : quanteBia + ' giorni'} in cui hai fatto una bioimpedenza vale quella, che e' una misura.` : ''),
+      + (scarto ? ' Il livello e\' quello della tua ultima bioimpedenza.' : ''),
     days: giorni, unit: 'kg',
     serie: [
       { nome: 'Massa magra', vals: comp.map(c => c ? c.magra : 0) },

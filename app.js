@@ -3151,8 +3151,9 @@ function viewCorpo(v) {
     cmp.append(el('div', 'cmp-h',
       `<span>${pct ? '% del peso' : 'kg'}</span><span>Ora</span><span>Mese</span><span>${conT ? 'Rif.' : ''}</span>`));
     const sg = x => x == null ? '—' : (x > 0.05 ? '+' : x < -0.05 ? '−' : '') + nf(Math.abs(x), 1);
-    const rowC = (lab, now, d, tgt, buono, cls = '') => {
-      const col = d == null || Math.abs(d) < 0.1 ? '' : buono(d) ? 'good' : 'dn';
+    const rowC = (lab, now, d, tgt, buono, cls = '', si = true) => {
+      // il colore e' un giudizio: solo se il cambio esce dall'errore
+      const col = d == null || !si || Math.abs(d) < 0.1 ? '' : buono(d) ? 'good' : 'dn';
       cmp.append(el('div', 'cmp-r ' + cls,
         `<span>${lab}</span><span class="mono">${nf(now, 1)}</span>
          <span class="mono ${col}">${sg(d)}</span>
@@ -3160,22 +3161,27 @@ function viewCorpo(v) {
     };
     if (pct) {
       const tBf = conT ? tFm / (tFm + tLbm) * 100 : null;
-      rowC('Massa magra', 100 - C.bf, cm ? -cm.dBf : null, conT ? 100 - tBf : null, d => d > 0);
-      rowC('Massa grassa', C.bf, cm?.dBf, tBf, d => d < 0);
+      rowC('Massa magra', 100 - C.bf, cm ? -cm.dBf : null, conT ? 100 - tBf : null, d => d > 0, '', cm?.sicuro.bf);
+      rowC('Massa grassa', C.bf, cm?.dBf, tBf, d => d < 0, '', cm?.sicuro.bf);
     } else {
-      rowC('Massa magra', C.lbm, cm?.dLbm, tLbm, d => d > 0);
-      rowC('Massa grassa', C.fm, cm?.dFm, tFm, d => d < 0);
+      rowC('Massa magra', C.lbm, cm?.dLbm, tLbm, d => d > 0, '', cm?.sicuro.lbm);
+      rowC('Massa grassa', C.fm, cm?.dFm, tFm, d => d < 0, '', cm?.sicuro.fm);
       rowC('Peso', C.peso, cm ? cm.ora.peso - cm.prima.peso : null, conT ? C.t.peso : null,
         () => true, 'tot');
     }
     cc.append(cmp);
-    cc.append(el('p', 'hint', cm && pct
+    cc.append(el('p', 'hint', cm && !(pct ? cm.sicuro.bf : cm.sicuro.fm || cm.sicuro.lbm)
+      ? `Il cambio del mese è più piccolo dell'errore con cui si misura, circa ${
+        pct ? nf(CHIARO * cm.err.bf, 1) + ' punti' : nf(CHIARO * cm.err.fm, 1) + ' kg di grasso'}: `
+        + 'per ora non si distingue da zero.'
+      : cm && pct
       ? `Nell'ultimo mese la quota di grasso e' ${cm.dBf < 0 ? 'scesa' : 'salita'} di ${nf(Math.abs(cm.dBf), 1)} punti. `
         + 'La massa magra in percentuale puo\' salire anche solo perche\' scende il grasso: per sapere '
         + 'se hai messo muscolo guarda i chili.'
       : cm
       ? `Nell'ultimo mese la massa grassa e' ${cm.dFm < 0 ? 'scesa' : 'salita'} di ${nf(Math.abs(cm.dFm), 1)} kg `
-        + `e la magra ${cm.dLbm >= 0 ? 'salita' : 'scesa'} di ${nf(Math.abs(cm.dLbm), 1)} kg.`
+        + `e la magra ${cm.dLbm >= 0 ? 'salita' : 'scesa'} di ${nf(Math.abs(cm.dLbm), 1)} kg`
+        + (cm.sicuro.fm && cm.sicuro.lbm ? '.' : `, ma ${cm.sicuro.fm ? 'sulla magra' : 'sul grasso'} l'errore è più grande del cambio.`)
         + (conT ? ` Al riferimento mancano ${nf(Math.max(0, C.fm - tFm), 1)} kg di grassa`
           + (tLbm > C.lbm ? ` e ${nf(tLbm - C.lbm, 1)} kg di magra.` : '.') : '')
       : 'Per vedere come cambia serve una misura della vita di almeno un mese fa, '

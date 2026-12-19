@@ -1346,11 +1346,14 @@ function serieComposizione(k = today(), n = 12) {
     return gg.length ? S.log[gg[gg.length - 1]].misure[id]
       : (D.misure.find(m => m.id === id)?.base ?? null);
   };
+  // sullo stesso livello del punto "adesso", che puo' venire da una bioimpedenza
+  const scarto = scartoBia(k);
   const out = [];
   for (const d of Object.keys(S.log)
       .filter(x => x <= k && S.log[x]?.misure?.vita > 0).sort()) {
     const vita = S.log[d].misure.vita;
-    const bf = bodyFat(vita, fino('collo', d), h, sesso, fino('fianchi', d));
+    const stima = bodyFat(vita, fino('collo', d), h, sesso, fino('fianchi', d));
+    const bf = stima == null ? null : stima + scarto;
     const peso = trendW(d) ?? null;
     if (bf == null || !(peso > 0)) continue;
     const lbm = peso * (1 - bf / 100);

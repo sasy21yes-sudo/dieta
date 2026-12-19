@@ -86,7 +86,10 @@ function proiezioneComposizione(orizzonte = ORIZZONTE, k = today()) {
   const collo = lastMeas('collo'), fianchi = lastMeas('fianchi');
   // bodyFat(vita, collo, altezza, sesso, fianchi): posizionale, e sui profili
   // femminili pretende anche i fianchi
-  const bf = bodyFat(vita, collo, p.altezza_cm, p.sesso, fianchi);
+  const fra = bodyFat(vita, collo, p.altezza_cm, p.sesso, fianchi);
+  // la formula dice quanto ci si sposta, non dove si parte: se "oggi" viene da
+  // una bioimpedenza, la differenza fra i due strumenti non e' una previsione
+  const bf = fra == null || oggi.stima == null ? null : oggi.bf + fra - oggi.stima;
   if (bf == null) return { perche: 'il collo non e\' registrato, e senza non si calcola', oggi };
   const lbm = peso * (1 - bf / 100), fm = peso - lbm;
   return {
@@ -404,7 +407,8 @@ function viewPrevisioni(v) {
     riga('Massa grassa', pc.oggi.fm, pc.fm, d => d < 0);
     riga('Peso', pc.oggi.peso, pc.peso, () => true, 'tot');
     cc.append(tb);
-    const ricomp = pc.dFm != null && pc.dLbm != null && pc.dFm < -0.2 && pc.dLbm > -0.2;
+    const ricomp = pc.dFm != null && pc.dLbm != null && pc.dFm < -0.2 && pc.dLbm > -0.2
+      && pc.vita < pc.oggi.vita - pc.bandaVita;
     cc.append(el('p', 'note', (ricomp
       ? 'Grasso in calo con la magra che tiene: e\' la direzione giusta. '
       : '')

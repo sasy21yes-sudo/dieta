@@ -75,11 +75,42 @@ function cambioMisura(id, k = today()) {
   return { ora: ult.v, k: ult.k, da: pre.k, prima: pre.v, delta: ult.v - pre.v };
 }
 
-/** Peso, grasso, magra e grassa a una certa data, con le misure di allora. */
-function composizioneAl(k) {
+/* Quanto sbaglia una misura ripetuta dalla stessa persona: il metro in
+   centimetri, la bioimpedenza in punti di grasso. Sono ipotesi prudenti, non
+   misure su chi usa l'app; se le sue rilevazioni ballano di piu', vale il suo
+   errore. `CHIARO` e' la soglia del 90%: sotto, un cambio non si racconta. */
+const ERR_METRO = 0.7;
+const ERR_BIA = 1;
+const CHIARO = 1.64;
+
+/**
+ * Di quanto si muove una misura in un mese, e con che errore.
+ *
+ * La retta su tutte le rilevazioni degli ultimi due mesi, non la differenza fra
+ * due: con il metro ogni due settimane l'errore si dimezza. `null` se non c'e'
+ * una rilevazione recente, o se sono tutte troppo vicine.
+ */
+function tendenzaMisura(id, k = today()) {
+  const t0 = addDays(k, -60), x = d => (new Date(d) - new Date(t0)) / 864e5;
+  const pts = Object.keys(S.log).filter(d => d > t0 && d <= k && S.log[d]?.misure?.[id] != null)
+    .sort().map(d => ({ k: d, x: x(d), y: +S.log[d].misure[id] }));
+  const n = pts.length, ult = pts[n - 1];
+  if (n < 2 || ult.k < addDays(k, -MESE_GG) || ult.x - pts[0].x < 21) return null;
+  const mx = avg(pts.map(p => p.x)), my = avg(pts.map(p => p.y));
+  let sxx = 0, sxy = 0;
+  for (const p of pts) { sxx += (p.x - mx) ** 2; sxy += (p.x - mx) * (p.y - my); }
+  const m = sxy / sxx, ora = my + m * (ult.x - mx);
+  const sd = n < 4 ? 0 : Math.sqrt(pts.reduce((a, p) => a + (p.y - my - m * (p.x - mx)) ** 2, 0) / (n - 2));
+  const delta = m * MESE_GG, err = Math.max(ERR_METRO, sd) / Math.sqrt(sxx) * MESE_GG;
+  return { ora, prima: ora - delta, delta, err, n, chiaro: Math.abs(delta) > CHIARO * err };
+}
+
+/** Peso, grasso, magra e grassa a una certa data, con le misure di allora.
+    `soloFormula` ignora la bioimpedenza: serve a chi confronta due date. */
+function composizioneAl(k, soloFormula) {
   const peso = trendW(k);
   if (peso == null) return null;
-  const bia = typeof ultimaBia === 'function' ? ultimaBia(k) : null;
+  const bia = !soloFormula && typeof ultimaBia === 'function' ? ultimaBia(k) : null;
   const vita = misuraAl('vita', k), collo = misuraAl('collo', k), fi = misuraAl('fianchi', k);
   let bf = null, quando = null;
   if (bia?.fresca) { bf = bia.bf; quando = 'bia:' + bia.k; }
@@ -93,17 +124,61 @@ function composizioneAl(k) {
 }
 
 /**
- * Come si e' divisa la variazione di peso nel mese.
- * Vale solo se la composizione ha un dato **nuovo** fra le due date — un'altra
- * misura della vita o un'altra bioimpedenza. Con la stessa vita la percentuale
- * resta quella, e grassa e magra si sposterebbero in proporzione al peso: un
- * numero che sembra una misura e non lo e'.
+ * Di quanti punti la bioimpedenza in uso sta sopra la formula, lo stesso
+ * giorno. Chi disegna la composizione nel tempo sposta la formula di questo
+ * scarto: il livello e' quello della bioimpedenza, il movimento quello del
+ * metro. Mescolarle punto per punto disegnava uno scalino che non c'e'.
+ */
+function scartoBia(k = today()) {
+  const b = ultimaBia(k);
+  if (!b?.fresca) return 0;
+  const f = composizioneAl(b.k, true);
+  return f?.bf == null ? 0 : b.bf - f.bf;
+}
+
+/**
+ * Come si e' divisa la variazione di peso nel mese, e quanto ci si puo' credere.
+ *
+ * **Mai due strumenti diversi.** Con due bioimpedenze si confrontano quelle;
+ * altrimenti la formula con la formula. Metro a inizio mese e bioimpedenza alla
+ * fine davano 2,7 kg di muscolo persi a un corpo immutato: era la differenza
+ * fra i due strumenti.
+ *
+ * Il collo e' uno solo per tutte e due le date: in un mese cambia meno di
+ * quanto si sbagli a misurarlo, e mezzo centimetro li' sposta la stima quanto
+ * mezzo centimetro di vita.
+ *
+ * `sicuro` dice quali dei cambi escono dall'errore. Chi li mostra lo guarda.
  */
 function cambioComposizione(k = today()) {
-  const ora = composizioneAl(k), pri = composizioneAl(addDays(k, -MESE_GG));
-  if (!ora || !pri || ora.bf == null || pri.bf == null) return null;
-  if (ora.quando === pri.quando) return null;
-  return { ora, prima: pri, dFm: ora.fm - pri.fm, dLbm: ora.lbm - pri.lbm, dBf: ora.bf - pri.bf };
+  const fai = (bf, bf0, errBf, peso, peso0, da) => {
+    if (bf == null || bf0 == null || peso == null || peso0 == null) return null;
+    const c = (w, b) => ({ peso: w, bf: b, fm: w * b / 100, lbm: w * (1 - b / 100) });
+    const ora = c(peso, bf), prima = c(peso0, bf0);
+    const eB = peso * errBf / 100, eP = dailyNoise() * Math.sqrt(2 / 7), q = bf / 100;
+    const r = { ora, prima, da, dFm: ora.fm - prima.fm, dLbm: ora.lbm - prima.lbm, dBf: bf - bf0,
+      err: { fm: Math.hypot(eB, q * eP), lbm: Math.hypot(eB, (1 - q) * eP), bf: errBf } };
+    r.sicuro = { fm: Math.abs(r.dFm) > CHIARO * r.err.fm, lbm: Math.abs(r.dLbm) > CHIARO * r.err.lbm,
+      bf: Math.abs(r.dBf) > CHIARO * errBf };
+    return r;
+  };
+  const b = ultimaBia(k), b0 = b?.fresca ? ultimaBia(addDays(b.k, -21)) : null;
+  if (b0 && b0.k >= addDays(b.k, -60))
+    return fai(b.bf, b0.bf, ERR_BIA * Math.SQRT2, trendW(b.k), trendW(b0.k), 'bia');
+
+  const V = tendenzaMisura('vita', k);
+  if (!V) return null;
+  const colli = Object.keys(S.log).filter(d => d > addDays(k, -60) && d <= k && S.log[d]?.misure?.collo != null)
+    .map(d => +S.log[d].misure.collo);
+  const collo = colli.length ? avg(colli) : misuraAl('collo', k)?.v;
+  if (!(collo >= 32 && collo <= 48)) return null;
+  const h = D.profilo.altezza_cm, sesso = D.profilo.sesso;
+  const F = sesso === 'f' ? tendenzaMisura('fianchi', k) : null, fi = misuraAl('fianchi', k)?.v;
+  const bf = (v, f) => bodyFat(v, collo, h, sesso, f);
+  const f1 = F ? F.ora : fi, f0 = F ? F.prima : fi;
+  const perCm = Math.abs((bf(V.ora + .5, f1) ?? 0) - (bf(V.ora - .5, f1) ?? 0));
+  return fai(bf(V.ora, f1), bf(V.prima, f0), perCm * Math.hypot(V.err, F ? F.err : 0),
+    trendW(k), trendW(addDays(k, -MESE_GG)), 'formula');
 }
 
 /**
@@ -160,8 +235,46 @@ const MESE_STATI = {
   su:      { t: 'Stai prendendo peso', cls: 'warn' },
   incerto: { t: 'Non ancora chiaro', cls: 'mute' },
   dati:    { t: 'Servono piu\' pesate', cls: 'mute' },
-  libero:  { t: 'Scegli un obiettivo', cls: 'mute' }
+  libero:  { t: 'Scegli un obiettivo', cls: 'mute' },
+  // quello che la bilancia da sola non dice: vita e carichi
+  ricomp:  { t: 'Ti stai ricomponendo', cls: 'ok' },
+  vita:    { t: 'La vita scende, il peso poco', cls: 'ok' },
+  grasso:  { t: 'Peso fermo, ma la vita sale', cls: 'warn' },
+  forza:   { t: 'I carichi stanno scendendo', cls: 'warn' },
+  fermi:   { t: 'Il peso sale, i carichi no', cls: 'warn' },
+  stallo:  { t: 'Tutto fermo', cls: 'mute' },
+  meta:    { t: 'Peso fermo, il resto non si vede', cls: 'mute' }
 };
+
+/**
+ * Il verdetto del peso, riletto con la vita e i carichi.
+ *
+ * La bilancia da sola non distingue una ricomposizione da un mese buttato: in
+ * tutti e due i casi sta ferma. La differenza e' nella vita e nei pesi che si
+ * sollevano, e finche' il giudizio non li guardava chi perdeva forza da due
+ * mesi leggeva "In linea".
+ *
+ * @param gr  il grasso: 'giu', 'su', 'ferma', o null se non si distingue
+ * @param fo  i carichi: 'su', 'giu', 'fermi', o null
+ */
+function statoCorpo(stato, ob, gr, fo) {
+  if (ob.id === 'ricomp' && stato === 'linea') {
+    if (gr === 'su') return 'grasso';
+    if (fo === 'giu') return 'forza';
+    if (gr === 'giu' && fo === 'su') return 'ricomp';
+    if (gr === 'giu' || fo === 'su') return 'linea';
+    return gr && fo ? 'stallo' : 'meta';
+  }
+  if (ob.pct < 0) {
+    if (stato === 'lento' && gr === 'giu' && fo !== 'giu') return fo === 'su' ? 'ricomp' : 'vita';
+    if (stato === 'linea' && fo === 'giu') return 'forza';
+  }
+  if (ob.pct > 0 && stato === 'linea') {
+    if (fo === 'giu') return 'forza';
+    if (fo === 'fermi') return 'fermi';
+  }
+  return stato;
+}
 
 /**
  * Il giudizio sul mese.
@@ -179,7 +292,12 @@ function giudizioMese(k = today()) {
   const att = { eqSett: A.eq / sett, forzaSett: A.forza / sett, sedute: A.sedute };
   const vita = cambioMisura('vita', k);
   const comp = cambioComposizione(k);
-  const base = { R, ob, w, I, att, vita, comp };
+  const forza = caricoTrend(k);
+  const V = tendenzaMisura('vita', k);
+  const verso = (d, si) => si ? (d < 0 ? 'giu' : 'su') : null;
+  const grasso = comp?.da === 'bia' && comp.sicuro.fm ? verso(comp.dFm, true)
+    : !V ? null : verso(V.delta, V.chiaro) || (CHIARO * V.err <= 1.2 ? 'ferma' : null);
+  const base = { R, ob, w, I, att, vita, comp, forza, grasso, misuraVita: !!V };
 
   if (!R.ok) return { ...base, stato: 'dati', azione: azioneMese('dati', base) };
   if (!ob) return { ...base, stato: 'libero', azione: azioneMese('libero', base) };
@@ -190,17 +308,18 @@ function giudizioMese(k = today()) {
   if (ob.pct < 0 || ob.pct > 0) {
     const s = Math.sign(ob.pct), rr = r * s, oo = Math.abs(obSett);
     if (ci > oo) stato = 'incerto';
-    else if (rr <= -0.05) stato = 'opposto';
+    else if (rr <= -0.05) stato = -rr > CHIARO * R.se ? 'opposto' : 'lento';
     else if (rr < 0.5 * oo) stato = 'lento';
     else if (rr > 1.5 * oo) stato = 'veloce';
     else stato = 'linea';
   } else {
     const fascia = Math.max(0.07, 0.0015 * w);
     if (ci > 2 * fascia) stato = 'incerto';
-    else if (r < -fascia) stato = 'giu';
-    else if (r > fascia) stato = 'su';
+    // fuori dalla fascia, ma anche fuori dal rumore: o e' solo un mese storto
+    else if (Math.abs(r) > fascia) stato = Math.abs(r) <= CHIARO * R.se ? 'incerto' : r < 0 ? 'giu' : 'su';
     else stato = 'linea';
   }
+  stato = statoCorpo(stato, ob, grasso, forza.stato);
   const g = { ...base, stato, obSett };
   g.azione = azioneMese(stato, g);
   return g;
@@ -234,6 +353,18 @@ function azioneMese(stato, g) {
     t: 'Continua cosi\' ancora una o due settimane',
     d: 'Le pesate oscillano piu\' di quanto il peso si sia mosso: per ora il ritmo non si '
       + 'distingue dal rumore. Pesarsi ogni mattina lo rende chiaro prima.' };
+  if (stato === 'meta') {
+    if (!g.misuraVita) return { t: 'Misura la vita ogni due settimane',
+      d: 'In una ricomposizione il peso resta fermo: se sta funzionando lo dicono la vita che scende e '
+        + 'i carichi che salgono. Servono due misure ad almeno tre settimane, una recente.',
+      bt: 'Apri Corpo', go: () => apri('#/corpo') };
+    if (att.forzaSett < OMS_FORZA) return { t: 'Servono i pesi, e qui ce ne sono pochi',
+      d: `${nf(att.forzaSett, 1)} giorni di forza a settimana negli ultimi ${MESE_GG}. Senza, il peso fermo `
+        + 'resta solo peso fermo. Se ti alleni altrove, registra le serie.', ...gym };
+    return { t: 'Continua, e riguarda fra due settimane',
+      d: 'Vita e carichi si sono mossi meno di quanto si sbaglia a misurarli: per ora non si puo\' dire '
+        + 'se ti stai ricomponendo.' };
+  }
   if (poco) return {
     t: 'Registra quello che mangi',
     d: `Hai registrato ${I.n} giorni su ${I.giorni}. Prima di cambiare il piano serve sapere se `
@@ -276,17 +407,45 @@ function azioneMese(stato, g) {
     t: 'Rallenta: circa 150 kcal in meno al giorno',
     d: 'Salire piu\' in fretta del ritmo scelto aggiunge soprattutto grasso.', ...target };
 
+  /* La bilancia va dove deve e il corpo no. Prima quello che manca di sicuro —
+     proteine, sedute — e solo dopo le calorie. */
+  if (['forza', 'fermi', 'stallo', 'grasso'].includes(stato)) {
+    if (proteBasse) return { t: 'Alza le proteine', d: proteRiga };
+    if (att.forzaSett < OMS_FORZA) return { t: 'Aggiungi la forza',
+      d: `${nf(att.forzaSett, 1)} giorni di pesi a settimana: con almeno ${OMS_FORZA} il muscolo ha un `
+        + 'motivo per restare.', ...gym };
+    if (stato === 'grasso') return sopra ? { t: 'Torna al target, prima di abbassarlo',
+      d: `In media hai mangiato ${nf(dk)} kcal al giorno sopra il target, e la vita sale.` }
+      : { t: 'Circa 150 kcal in meno al giorno',
+        d: 'In una ricomposizione la bilancia resta ferma e la vita scende. Se sale, conviene un '
+          + 'piccolo deficit, poi si riguarda fra un mese.', ...target };
+    const cala = g.forza.mediana == null ? '' : `Nelle ultime otto settimane i massimali stimati scendono di circa ${nf(Math.abs(g.forza.mediana), 1)}% a settimana, `
+      + 'contando anche le ripetizioni. ';
+    if (stato === 'forza') {
+      if (sotto) return { t: 'Arriva al target',
+        d: cala + `Stai mangiando ${nf(-dk)} kcal al giorno sotto quello che avevi deciso.` };
+      return cut ? { t: 'Rallenta: circa 150 kcal in piu\' al giorno',
+        d: cala + 'Il peso scende come volevi, ma perdere forza a lungo puo\' voler dire perdere anche '
+          + 'muscolo. Se in questo periodo hai dormito male, parti da li\'.', ...target }
+        : { t: 'Guarda il recupero, prima delle calorie',
+          d: cala + 'Sonno, troppe serie o una settimana di scarico rimandata sono le cause piu\' comuni.', ...gym };
+    }
+    return { t: 'Fai salire i carichi',
+      d: (stato === 'stallo' ? 'Peso, vita e carichi sono fermi. ' : 'Se i carichi non salgono, quello che prendi '
+        + 'rischia di essere soprattutto grasso. ')
+        + 'Una ripetizione in piu\' alla volta, o il disco piu\' piccolo che hai.', ...gym };
+  }
+
   // in linea: la cosa da fare e' non cambiare niente, salvo un buco evidente
   if (proteBasse) return { t: 'Il ritmo va bene: alza le proteine', d: proteRiga };
   if (att.forzaSett < OMS_FORZA) return {
     t: 'Il ritmo va bene: aggiungi la forza',
     d: `${nf(att.forzaSett, 1)} giorni di pesi a settimana: con almeno ${OMS_FORZA} quello che `
       + 'perdi o prendi e\' piu\' grasso e meno muscolo.', ...gym };
-  if (g.ob.id === 'ricomp' && g.vita?.delta != null && g.vita.delta > 0.5) return {
-    t: 'Peso fermo, ma la vita sale',
-    d: 'In una ricomposizione la bilancia resta ferma e la vita scende. Se sale, conviene un '
-      + 'piccolo deficit: circa 150 kcal in meno.', ...target };
-  return { t: 'Non cambiare niente', d: 'Il ritmo e\' quello che hai scelto. Riguarda fra un mese.' };
+  const prove = [g.grasso === 'giu' && 'la vita scende', g.forza.stato === 'su' && 'i carichi salgono'].filter(Boolean);
+  return { t: 'Non cambiare niente',
+    d: (prove.length ? capIniziale(prove.join(' e ')) + '. ' : 'Il ritmo e\' quello che hai scelto. ')
+      + 'Riguarda fra un mese.' };
 }
 
 /* ================================================================ la carta */
@@ -326,8 +485,9 @@ function cardMese(k = today()) {
     `${nf(g.vita.ora, 1)} cm adesso`);
   else h += tile('Vita', g.vita ? `${nf(g.vita.ora, 1)}<em>cm</em>` : '–',
     g.vita ? 'manca una misura di un mese fa' : 'nessuna misura recente');
-  if (g.comp) h += tile('Grasso', `${g.comp.dFm > 0 ? '+' : '−'}${nf(Math.abs(g.comp.dFm), 1)}<em>kg</em>`,
-    `magra ${g.comp.dLbm > 0 ? '+' : '−'}${nf(Math.abs(g.comp.dLbm), 1)} kg`);
+  if (g.comp?.sicuro.fm) h += tile('Grasso', `${g.comp.dFm > 0 ? '+' : '−'}${nf(Math.abs(g.comp.dFm), 1)}<em>kg</em>`,
+    g.comp.sicuro.lbm ? `magra ${g.comp.dLbm > 0 ? '+' : '−'}${nf(Math.abs(g.comp.dLbm), 1)} kg` : 'magra: non si distingue');
+  else if (g.comp) h += tile('Grasso', '–', `meno di ${nf(CHIARO * g.comp.err.fm, 1)} kg: non si distingue`);
   else h += tile('Grasso', '–', 'serve una misura nuova della vita');
   T.innerHTML = h;
   c.append(T);
@@ -356,13 +516,18 @@ function cardMese(k = today()) {
   }
   rr += rigaIngresso('Forza', nf(at.forzaSett, 1), `/ ${OMS_FORZA} giorni a sett.`, at.forzaSett >= OMS_FORZA ? 'ok' : 'warn');
   rr += rigaIngresso('Attività', nf(at.eqSett), `/ ${OMS_MIN} min a sett.`, at.eqSett >= OMS_MIN ? 'ok' : 'warn');
+  const fo = g.forza;
+  if (fo.mediana != null) rr += rigaIngresso('Carichi', `${fo.mediana > 0 ? '+' : fo.mediana < 0 ? '−' : ''}${nf(Math.abs(fo.mediana), 1)}%`,
+    'a settimana', fo.stato === 'su' ? 'ok' : fo.stato === 'giu' ? 'warn' : 'mute');
+  else if (at.forzaSett > 0) rr += rigaIngresso('Carichi', '–', 'servono più sedute', 'mute');
   const det = el('div', 'ms-in');
   det.innerHTML = `<span class="et">Cosa ci hai messo</span>${rr}`;
   c.append(det);
 
   c.append(el('p', 'note',
     'Ritmo: la retta sulle pesate del mese. Calorie e proteine: media dei giorni registrati '
-    + 'fino a ieri. Attività: i minuti intensi contano doppio, come per l\'OMS.'));
+    + 'fino a ieri. Attività: i minuti intensi contano doppio, come per l\'OMS. Carichi: i massimali '
+    + 'stimati delle ultime otto settimane, esercizio per esercizio.'));
   return c;
 }
 

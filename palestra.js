@@ -307,30 +307,38 @@ function kcalAllenamento(k) {
  * esercizio, la si normalizza sul valore corrente — un +2,5 kg su 60 non vale
  * come su 200 — e si prende la MEDIANA fra esercizi, che un singolo record
  * fortunato non riesce a spostare.
+ *
+ * `stato` e' null anche quando i dati ci sono ma ballano troppo: "fermi" e'
+ * un'affermazione, e da quando il mese la usa deve reggersi.
  */
 function caricoTrend(k = today(), settimane = 8) {
   const da = addDays(k, -settimane * 7);
-  const usati = [...new Set(Object.keys(P().sessioni).filter(x => x >= da && x <= k)
+  const usati = [...new Set(Object.keys(P().sessioni).filter(x => x >= da && x <= k && !inPausa(x))
     .flatMap(x => serieDelGiorno(x).map(s => s.ex)))];
   const pend = [];
   for (const id of usati) {
-    const serie = e1rmPerSeduta(id).filter(x => x.k >= da && x.k <= k);
-    if (serie.length < 3) continue;
+    const serie = e1rmPerSeduta(id).filter(x => x.k >= da && x.k <= k && !inPausa(x.k));
+    // tre sedute in dieci giorni hanno una pendenza, ma non una tendenza
+    if (serie.length < 3 || serie[serie.length - 1].k < addDays(serie[0].k, 21)) continue;
     const t0 = new Date(serie[0].k);
     const pts = serie.map(s => ({ x: (new Date(s.k) - t0) / 864e5, y: s.v }));
     const R = regressione(pts);
-    const base = avg(serie.map(s => s.v));
+    const base = avg(serie.map(s => s.v)), mx = avg(pts.map(p => p.x));
+    const sxx = pts.reduce((a, p) => a + (p.x - mx) ** 2, 0);
     if (!R || !(base > 0)) continue;
     pend.push({ id, nome: esercizio(id)?.nome || id,
-                pctSett: (R.m * 7) / base * 100, r2: R.r2, n: serie.length });
+                pctSett: (R.m * 7) / base * 100, r2: R.r2, n: serie.length,
+                err: Math.max(R.sd * Math.sqrt(R.n / (R.n - 2)), base * 0.02) / Math.sqrt(sxx) * 7 / base * 100 });
   }
   if (pend.length < 2) return { stato: null, n: pend.length, pend };
   const ord = pend.map(x => x.pctSett).sort((a, b) => a - b);
   const med = ord.length % 2 ? ord[(ord.length - 1) / 2]
     : (ord[ord.length / 2 - 1] + ord[ord.length / 2]) / 2;
+  // l'errore di una mediana di n pendenze; una seduta balla di almeno il 2%
+  const err = 1.25 * avg(pend.map(x => x.err)) / Math.sqrt(pend.length), lim = 1.64 * err;
   return {
-    stato: med > 0.3 ? 'su' : med < -0.3 ? 'giu' : 'fermi',
-    mediana: med, n: pend.length,
+    stato: Math.abs(med) > Math.max(0.3, lim) ? (med > 0 ? 'su' : 'giu') : lim <= 0.6 ? 'fermi' : null,
+    mediana: med, err, n: pend.length,
     pend: pend.slice().sort((a, b) => b.pctSett - a.pctSett)
   };
 }

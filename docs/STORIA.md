@@ -6885,3 +6885,28 @@ bastava un fotogramma saltato e il video diceva 0,41 dove la tabella diceva
 scarto facendo combaciare le due altezze del disco. `c.suFile` dice di chi e'
 l'orologio dei punti, perche' l'esportazione carica come file anche la ripresa
 dal vivo e `c.file` a quel punto mente.
+
+### Il motore provato su persone simulate
+
+Persone finte con dispendio, grasso e forza noti, pesate con 0,6 kg di rumore,
+metro con 0,7 cm d'errore. Il dispendio reggeva (errore mediano ~30 kcal dopo
+otto settimane, anche partendo da 400 kcal di distanza; ~100 dopo tre). Il
+resto no:
+
+- **"Ricomposizione" spuntata su un corpo immutato, 31 volte su 100**: la soglia
+  era 0,2 kg e l'errore del metro ne vale piu' di 0,5. Ora il cambio viene
+  dalla retta su tutte le misure di due mesi, porta il suo errore, e sotto il
+  90% non si racconta. Ne restano 2 su 100.
+- **Metro a inizio mese e bioimpedenza alla fine**: 2,7 kg di muscolo persi a
+  un corpo immutato. Succedeva in quattro posti: il cambio del mese, la
+  previsione a 28 giorni, il grafico e il PDF.
+- **I carichi non entravano nel verdetto.** `caricoTrend()` esisteva, ma
+  l'unico a leggerlo per le calorie era un avviso che nessuna schermata
+  mostrava piu'. Con i carichi a -3,6% a settimana il mese diceva "In linea".
+  Ora `statoCorpo()` rilegge il verdetto del peso con vita e carichi, e
+  `caricoTrend()` vuole tre settimane e una pendenza piu' grande del suo errore.
+- **Peso fermo dato per mosso, 30 volte su 100**: ora deve uscire dalla fascia e
+  dal rumore.
+
+I numeri dell'errore (`ERR_METRO`, `ERR_BIA`) sono ipotesi prudenti, non misure
+su chi usa l'app.

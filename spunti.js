@@ -81,7 +81,7 @@ function spuntiOggi(k = today()) {
   /* 1. il mese, se non e' in linea: e' l'unico spunto che dice se il resto
         sta funzionando. In linea non si ripete niente — sarebbe rumore. */
   const g = typeof giudizioMese === 'function' ? giudizioMese(k) : null;
-  if (g && ['lento', 'veloce', 'opposto', 'giu', 'su'].includes(g.stato)) out.push({
+  if (g && ['lento', 'veloce', 'opposto', 'giu', 'su', 'grasso', 'forza', 'fermi'].includes(g.stato)) out.push({
     id: 'mese', ic: 'andamento', t: `Questo mese: ${MESE_STATI[g.stato].t.toLowerCase()}`,
     d: g.azione.t, azione: { t: 'Apri il mese', go: () => { andTab = 'mese'; apri('#/andamento'); } } });
 

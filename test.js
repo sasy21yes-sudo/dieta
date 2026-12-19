@@ -93,7 +93,8 @@ function casiMese() {
   stato({ log: pesate(-0.35) });
   verifica('senza obiettivo: chiede di sceglierlo', giudizioMese().stato === 'libero');
   stato({ log: pesate(0.02), settings: { obiettivo: { id: 'ricomp', pct: 0 } } });
-  verifica('ricomposizione a peso fermo: in linea', giudizioMese().stato === 'linea');
+  verifica('ricomposizione col solo peso fermo: dice che non basta', giudizioMese().stato === 'meta'
+    && /vita/i.test(giudizioMese().azione.t), giudizioMese().stato);
 
   // la cosa da fare: prima il piano seguito, poi il piano cambiato
   stato({ log: mangia(pesate(-0.02), 3000), settings: cut });
@@ -904,12 +905,78 @@ function casiArchivio() {
   closeSheet();
 }
 
+/** Il mese letto con la vita e i carichi, e i cambi che l'errore copre. */
+function casiCorpoVero() {
+  const ob = id => ({ obiettivo: { id, pct: { ricomp: 0, cut: -.005, bulk: .0025 }[id] } });
+  // due sedute a settimana per nove settimane, carico che cambia di pc% a settimana
+  const carichi = pc => {
+    const sessioni = {};
+    for (let w = 8; w >= 0; w--) for (const g of [1, 4]) {
+      const kg = 80 * (1 + pc / 100 * (8 - w));
+      sessioni[addDays(today(), -(w * 7 + g))] = { serie: ['panca-piana', 'squat'].map(ex => ({ ex, kg, reps: 8, rir: 2 })) };
+    }
+    return { sessioni };
+  };
+  // la vita ogni due settimane, che cambia di cm ogni quattro
+  const corpo = (kgSett, cm) => {
+    const log = mangia(pesate(kgSett, 60), 2482, 200);
+    for (let i = 56; i >= 0; i -= 14) log[addDays(today(), -i)].misure = { vita: 84 + cm * (56 - i) / 28, collo: 38 };
+    return log;
+  };
+  const prova = (nome, id, kgSett, cm, pc, atteso) => {
+    stato({ log: corpo(kgSett, cm), settings: ob(id), palestra: pc == null ? {} : carichi(pc) });
+    const g = giudizioMese();
+    verifica('mese: ' + nome, g.stato === atteso && !!g.azione?.t && !!MESE_STATI[g.stato], `${g.stato} / ${g.azione?.t}`);
+    return g;
+  };
+  prova('peso fermo, vita giu\', carichi su: ti ricomponi', 'ricomp', 0, -1.2, 1, 'ricomp');
+  const f = prova('peso fermo e carichi in calo: non e\' "in linea"', 'ricomp', 0, 0, -1, 'forza');
+  verifica('mese: coi carichi in calo non propone di tagliare', !/in meno/.test(f.azione.t), f.azione.t);
+  prova('peso fermo, vita su', 'ricomp', 0, 1.5, 0, 'grasso');
+  prova('peso, vita e carichi immobili', 'ricomp', 0, 0, 0, 'stallo');
+  prova('senza pesi non si parla di ricomposizione', 'ricomp', 0, 0, null, 'meta');
+  prova('il peso scende bene ma si perde forza', 'cut', -.35, -1.2, -1, 'forza');
+  prova('peso quasi fermo, vita giu\', carichi su: non e\' "troppo lento"', 'cut', -.02, -1.5, 1, 'ricomp');
+  prova('cresce il peso e non i carichi', 'bulk', .18, 0, 0, 'fermi');
+  verifica('mese: la carta ha la riga dei carichi', /Carichi/.test(cardMese().textContent));
+
+  // tre sedute in dieci giorni non sono una tendenza
+  const p = carichi(3), tre = {};
+  for (const k of Object.keys(p.sessioni).sort().slice(-3)) tre[k] = p.sessioni[k];
+  stato({ palestra: { sessioni: tre } });
+  verifica('carichi: tre sedute ravvicinate non dicono niente', caricoTrend().stato === null);
+
+  // mezzo centimetro in un mese sta dentro l'errore del metro
+  stato({ log: corpo(0, -.4) });
+  const c = cambioComposizione();
+  verifica('composizione: un cambio piccolo non e\' sicuro', c && !c.sicuro.fm && !c.sicuro.lbm, c && nf(c.dFm, 2));
+  verifica('composizione: e allora niente spunta di ricomposizione', !/Ricomposizione/.test(cardCalcoli()?.textContent || ''));
+  stato({ log: corpo(0, -2) });
+  const d = cambioComposizione();
+  verifica('composizione: due centimetri in un mese si vedono', d.sicuro.fm && d.sicuro.lbm && d.dFm < -.8, nf(d.dFm, 2));
+
+  // metro e bioimpedenza non si confrontano fra loro
+  const log = corpo(0, 0);
+  stato({ log });
+  log[addDays(today(), -2)].bia = { bf: composizioneAl(today()).bf + 4 };
+  const m = cambioComposizione();
+  verifica('composizione: una bioimpedenza nuova non inventa muscolo perso', Math.abs(m.dLbm) < .3, nf(m.dLbm, 2));
+  const pr = proiezioneComposizione();
+  verifica('previsione: parte dalla bioimpedenza senza scalino', pr.ok && Math.abs(pr.dBf) < .3, pr.ok ? nf(pr.dBf, 2) : pr.perche);
+  const s = serieComposizione();
+  verifica('composizione nel tempo: un livello solo', Math.abs(s[s.length - 1].bf - composition().bf) < .3
+    && Math.abs(s[0].bf - s[s.length - 1].bf) < .3, s.map(x => nf(x.bf, 1)).join(' '));
+  log[addDays(today(), -32)].bia = { bf: composizioneAl(today()).bf + 3 };
+  const b = cambioComposizione();
+  verifica('composizione: due bioimpedenze si confrontano fra loro', b.da === 'bia' && vicino(b.dBf, -3, .01) && b.sicuro.fm, nf(b.dBf, 2));
+}
+
 /* ------------------------------------------------------------------ via */
 (async () => {
   const out = document.getElementById('esito');
   try {
     await caricaApp();
-    for (const f of [casiMese, casiPrevisione, casiAttivita, casiMisure, casiDiario, casiScarico, casiCalendario, casiSpunti, casiPrevisioni, casiTarget, casiGeneraSettimana, casiLeve, casiAllinea, casiMicro, casiRango, casiComposizione, casiBilanciere, casiLogo, casiProfilo, casiArchivio, casiVuoto]) {
+    for (const f of [casiMese, casiPrevisione, casiAttivita, casiMisure, casiDiario, casiScarico, casiCalendario, casiSpunti, casiPrevisioni, casiTarget, casiGeneraSettimana, casiLeve, casiAllinea, casiMicro, casiRango, casiComposizione, casiBilanciere, casiLogo, casiProfilo, casiArchivio, casiCorpoVero, casiVuoto]) {
       try { await f(); } catch (e) { verifica(f.name + ' non deve lanciare', false, e.message); }
     }
   } catch (e) {

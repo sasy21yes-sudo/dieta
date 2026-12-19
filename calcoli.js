@@ -60,14 +60,14 @@ function cardCalcoli(k = today(), C = composition(k)) {
     `${nf(p / C.lbm, 1)}<em>g</em>`);
 
   /* Di cosa era fatto il cambio: solo se la composizione ha una misura nuova
-     e il peso si e' mosso abbastanza, o si dividerebbe per un'oscillazione. */
+     e il peso si e' mosso molto piu' dell'errore, o si dividerebbe per un'oscillazione. */
   const cm = cambioComposizione(k);
   const dP = cm ? cm.ora.peso - cm.prima.peso : 0;
-  if (cm && Math.abs(dP) >= 0.7 && Math.sign(cm.dFm) === Math.sign(dP) && Math.sign(cm.dLbm) === Math.sign(dP)) {
+  if (cm?.sicuro.fm && cm.err.fm < Math.abs(dP) * 0.3 && Math.sign(cm.dFm) === Math.sign(dP) && Math.sign(cm.dLbm) === Math.sign(dP)) {
     const q = dP < 0 ? cm.dFm / dP : cm.dLbm / dP;
     riga(dP < 0 ? 'Quanto del peso perso era grasso' : 'Quanto del peso preso era massa magra',
       `Nell'ultimo mese, su ${nf(Math.abs(dP), 1)} kg`, `${nf(q * 100)}<em>%</em>`);
-  } else if (cm && cm.dFm < -0.2 && cm.dLbm > 0.2) {
+  } else if (cm?.sicuro.fm && cm.sicuro.lbm && cm.dFm < 0 && cm.dLbm > 0) {
     riga('Ricomposizione', 'Nell\'ultimo mese il grasso è sceso e la massa magra è salita', '✓');
   }
 

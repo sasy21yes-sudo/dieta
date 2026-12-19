@@ -148,6 +148,14 @@ test.html / test.js   controlli fissi
   ognuno con un'azione da un tocco. Le proteine mancanti si contano al netto
   dei pasti che restano (`previstoRestante()`). Niente frasi generiche: se non
   c'e' niente da dire, una riga lo dice.
+- **Vita e carichi nel mese** (`statoCorpo()`): la bilancia da sola non
+  distingue una ricomposizione da un mese buttato. Con obiettivo "ricomporsi"
+  "in linea" vuol dire vita che scende o carichi che salgono, mai solo peso
+  fermo; un carico in calo si dice anche a chi dimagrisce al ritmo giusto.
+- **Un cambio si racconta solo se esce dal suo errore** (`sicuro`, `chiaro`,
+  `stato: null`), e **mai fra due strumenti diversi**: bioimpedenza con
+  bioimpedenza, metro con metro. Nel tempo la formula si sposta sul livello
+  della bioimpedenza con `scartoBia()`.
 - **Il mese** (`giudizioMese()`): ritmo vero contro ritmo dell'obiettivo, con
   fasce larghe; se l'incertezza è più grande della fascia dice "non ancora
   chiaro". Una cosa sola da fare, in quest'ordine: dati, piano seguito, piano
