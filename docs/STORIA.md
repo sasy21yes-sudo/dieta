@@ -1669,6 +1669,9 @@ ieri.
 
 ### Cardio, e perché il GPS ha un asterisco
 
+> Superato in parte: filtri, mappa e cartolina sono cambiati, vedi "Il GPS rifatto,
+> e le mappe".
+
 **Su iPhone una pagina web non può registrare un percorso con lo schermo
 spento.** Appena l'app va in secondo piano iOS la sospende e il GPS smette di
 arrivare. Non è un limite dell'implementazione: le app che lo fanno sono native
@@ -6991,3 +6994,32 @@ poteva provare niente di quello che conta. La demo mette un server finto dietro
 perche' un amico finto nel backup, o una scheda finta nel piano, sarebbero
 rimasti li'. Le persone rispondono dopo qualche secondo, tranne Elena: serve
 qualcuno a cui ritirare la richiesta.
+
+### Il GPS rifatto, e le mappe
+
+Il conto di prima sommava ogni spostamento sopra i due metri. Su corse finte di cui
+si sa la distanza il tremore del ricevitore la allungava sempre, e da fermi
+inventava strada. Ora c'e' un filtro di Kalman con il ripasso all'indietro: sulle
+stesse corse l'errore sta fra lo 0,2% e il 3%. Sono corse finte, con un rumore
+scelto da noi: il segno dell'errore e' credibile, la cifra esatta su un iPhone vero no.
+
+Il filtro da solo taglia le curve strette e accorcia. La velocita' misurata dal
+ricevitore non le taglia, quindi quando c'e' si fa la media delle due.
+
+Altri difetti trovati rifacendolo: una corsa cominciata dopo mezzanotte finiva sul
+giorno prima (data presa in UTC); chiudendo il foglio la registrazione andava
+avanti senza schermata; se iOS chiudeva l'app si perdeva tutto. E in "Modifica",
+salvare senza cambiare niente arrotondava minuti e chilometri.
+
+**Le mappe.** La nota vecchia diceva di no a OpenStreetMap per la sua policy, e
+vale ancora per le sue tile. OpenFreeMap invece permette l'uso nelle app, anche
+commerciale, senza chiavi ne' limiti, e chiede solo la firma. Le tile sono
+vettoriali: leggerle costa duecento righe e niente librerie, e in cambio le strade
+hanno le tinte dell'app, chiare e scure, e restano nitide a ogni misura.
+
+Mentre le dita si muovono si sposta l'ultimo fondo disegnato e si rifa' quando ci
+si ferma: in citta' una tile ha migliaia di case. Dal vivo il fondo non si rimanda
+a ogni punto del GPS, o non si disegnerebbe mai.
+
+I MET di camminata e bici cambiano con la velocita': una pedalata a 12 km/h
+contava come una a 20, anche nei minuti intensi della settimana.

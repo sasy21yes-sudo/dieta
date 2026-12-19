@@ -1,8 +1,8 @@
 /* Cache offline: l'app deve funzionare anche in cucina senza rete. */
-const V = 'dieta-v142';
+const V = 'dieta-v143';
 const ASSETS = ['./', './index.html', './style.css', './app.js',
                 './viz.css', './charts.js', './piano.js', './prodotti.js', './foto.js', './camera.js', './allinea.js', './palestra.js',
-                './hyrox.js', './sfide.js', './giorno.js', './anim.js', './icone.js', './logo.js', './timer.js', './seduta.js', './bilanciere.js', './carico.js', './cardio.js', './peso.js', './cerca.js', './spesa.js', './salute.js', './scambio.js', './copie.js', './pdf.js', './statistiche.js', './confronto.js', './mese.js', './spunti.js', './micro.js', './rango.js', './profilo.js', './rete.js', './demo.js', './sociale.js', './amici.js', './calcoli.js', './ai.js', './assistente.js', './revisione.js', './previsioni.js', './obiettivo.js', './leve.js', './target.js', './data/fisici.json', './data/micro.json', './data/sfide.json', './data/palestra.json', './data/corpo.json', './data/hyrox.json',
+                './hyrox.js', './sfide.js', './giorno.js', './anim.js', './icone.js', './logo.js', './timer.js', './seduta.js', './bilanciere.js', './carico.js', './cardio.js', './traccia.js', './mappa.js', './uscita.js', './peso.js', './cerca.js', './spesa.js', './salute.js', './scambio.js', './copie.js', './pdf.js', './statistiche.js', './confronto.js', './mese.js', './spunti.js', './micro.js', './rango.js', './profilo.js', './rete.js', './demo.js', './sociale.js', './amici.js', './calcoli.js', './ai.js', './assistente.js', './revisione.js', './previsioni.js', './obiettivo.js', './leve.js', './target.js', './data/fisici.json', './data/micro.json', './data/sfide.json', './data/palestra.json', './data/corpo.json', './data/hyrox.json',
                 './data/dieta.json', './manifest.json',
                 './icons/busto.svg', './icons/busto-180.png', './icons/busto-192.png',
                 './icons/busto-512.png', './icons/busto-maskable-512.png'];
@@ -21,7 +21,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks =>
-    Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))
+    Promise.all(ks.filter(k => k !== V && k !== 'dieta-mappe').map(k => caches.delete(k)))
   ).then(() => self.clients.claim()));
 });
 

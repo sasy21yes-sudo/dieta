@@ -171,7 +171,9 @@ function viewPrivacy(v) {
 
   carta('Nei tuoi allenamenti').append(
     socLevetta('Mostra i chili', 'Il totale sollevato e i record stimati. Senza, si vedono serie e ripetizioni.', pr.carichi, x => cambia('carichi', x)),
-    socLevetta('Mostra il percorso', 'Solo il disegno, senza i primi e gli ultimi 200 metri. La posizione non esce mai dal telefono.', pr.mappa, x => cambia('mappa', x)));
+    el('h3', 'mic-h', 'Percorso delle uscite'), ...socPercorso(pr.mappa, x => cambia('mappa', x)));
+  carta('Mappe').append(
+    socLevetta('Mostra le strade', 'Arrivano da OpenFreeMap, che vede la zona che guardi e il tuo indirizzo di rete, non il percorso né chi sei.', mapSi(), x => { S.settings.mappe = x; save(); }));
   carta('Farsi trovare').append(
     socLevetta('Compari nella ricerca', 'Chi cerca il tuo nome ti trova e può chiederti l\'amicizia. Spento, puoi comunque cercare tu.', pr.trovabile, x => cambia('trovabile', x)));
   carta('Non si condividono mai', 'Peso, misure e composizione, foto dei progressi, diario e calorie, sonno, ciclo, dolori e infortuni. Non c\'è un interruttore: restano sul telefono.');

@@ -192,7 +192,7 @@ function attivitaGiorni(giorni) {
   for (const d of giorni) {
     if (typeof serieDelGiorno === 'function' && serieDelGiorno(d).length) { forza++; sedute++; }
     if (typeof cardioDi === 'function') for (const c of cardioDi(d)) {
-      const min = (c.durata_s || 0) / 60, met = cardioTipo(c.tipo).met || 0;
+      const min = (c.durata_s || 0) / 60, met = metCardio(c) || 0;
       if (met >= MET_INTENSO) int += min; else if (met >= 3) mod += min;
       sedute++;
     }

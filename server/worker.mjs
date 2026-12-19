@@ -37,6 +37,8 @@ function datiPost(d) {
   const forma = lista(d.forma, 160).filter(p => Array.isArray(p) && p.length === 2)
     .map(p => [intero(p[0], 0, 1000), intero(p[1], 0, 1000)]);
   if (forma.length > 3) out.forma = forma;
+  // il percorso vero: lettere da `?` a `~`, come lo scrive trScrivi()
+  if (typeof d.linea === 'string' && /^[?-~]{8,3000}$/.test(d.linea)) out.linea = d.linea;
   if (d.badge) out.badge = { tipo: riga(d.badge.tipo, 16), liv: intero(d.badge.liv, 1, 3) };
   if (d.grado) out.grado = intero(d.grado, 1, 7);
   return out;

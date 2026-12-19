@@ -11,10 +11,11 @@
  */
 'use strict';
 
-const demoCurva = () => Array.from({ length: 90 }, (_, i) => {
-  const a = .5 + i / 89 * 5.3, r = 380 + 90 * Math.sin(a * 3);
-  return [Math.round(500 + Math.cos(a) * r), Math.round(500 + Math.sin(a) * r)];
-});
+/** Giri al Circo Massimo: un posto che conoscono tutti, e di nessuno. */
+const demoGiro = () => trScrivi(Array.from({ length: 150 }, (_, i) => {
+  const a = i / 149 * 6 * Math.PI, f = Math.cos(a), u = 262 * Math.sign(f) * Math.abs(f) ** .6, w = (46 + 4 * Math.sin(a * .7)) * Math.sin(a), r = -52 * Math.PI / 180;
+  return [Math.round((41.88595 + (u * Math.sin(r) + w * Math.cos(r)) / 111195) * 1e5), Math.round((12.4853 + (u * Math.cos(r) - w * Math.sin(r)) / 82780) * 1e5)];
+}));
 
 function demoMondo() {
   const ora = Date.now(), h = 36e5;
@@ -39,7 +40,7 @@ function demoMondo() {
         numeri: [{ v: '15', l: 'serie' }, { v: '142', l: 'ripetizioni' }, { v: '58′', l: 'durata' }], righe: ['Record stimato: Stacco rumeno'] },
       'amici', ['marco'], [['marco', 'Domani non scendi le scale.']]),
       post('d2', 'marco', 9, 'cardio', 'Freddo, ma ne valeva la pena.', { titolo: 'Corsa', sotto: '',
-        numeri: [{ v: '7,40', l: 'km' }, { v: '41:26', l: 'tempo' }, { v: '5:36', l: 'min/km' }], forma: demoCurva() }, 'amici', ['giulia']),
+        numeri: [{ v: '7,40', l: 'km' }, { v: '41:26', l: 'tempo' }, { v: '5:36', l: 'min/km' }], linea: demoGiro() }, 'amici', ['giulia']),
       post('d3', 'giulia', 30, 'rango', '', { titolo: rango(5).nome, sotto: '', grado: 5 }, 'tutti', ['marco', 'luca'], [['marco', 'Meritato!']]),
       post('d4', 'luca', 50, 'allenamento', '', { titolo: 'Spinta', sotto: 'Petto, Spalle, Tricipiti',
         numeri: [{ v: '12', l: 'serie' }, { v: '84', l: 'ripetizioni' }] }, 'tutti')],

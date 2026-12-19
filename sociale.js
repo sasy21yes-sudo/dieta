@@ -12,8 +12,9 @@
  * si confrontano i chili fa male a chi ha un rapporto difficile col cibo. Un
  * post e' un riassunto a forma fissa: titolo, tre numeri, qualche riga.
  *
- * **Del percorso GPS parte solo la forma**, in un quadrato da 0 a 1000, senza i
- * primi e gli ultimi 200 metri: le coordinate restano sul telefono.
+ * **Del percorso GPS si sceglie**: niente, la forma in un quadrato da 0 a 1000, o la
+ * mappa. I primi e gli ultimi 200 metri non partono mai, e le coordinate partono
+ * solo con "Mappa".
  *
  * Il server e' in `rete.js`. Spento, i post si scrivono lo stesso e restano qui.
  */
@@ -28,6 +29,7 @@ const SOC_FA = { allenamento: 'ha finito un allenamento', cardio: 'ha registrato
 function SOC() {
   const s = _demo ? _demo.sociale : S.sociale ||= {};
   s.privacy = { ...SOC_PRIVACY, ...(s.privacy || {}) };
+  if (s.privacy.mappa === true) s.privacy.mappa = 'forma';      // prima era un si' o un no
   s.post ||= []; s.scartati ||= [];
   return s;
 }
@@ -41,10 +43,7 @@ const socNome = () => SOC().nome || D.profilo?.nome || 'Tu';
 function socForma(punti, via = 200, max = 120) {
   const P0 = punti || [];
   if (P0.length < 4) return null;
-  const a = P0.findIndex(p => haversine(P0[0], p) > via);
-  let b = P0.length - 1;
-  while (b > a && haversine(P0[P0.length - 1], P0[b]) <= via) b--;
-  const L = a < 0 ? [] : P0.slice(a, b + 1);
+  const L = via ? uscTaglia(P0, [], via).punti : P0;
   if (L.length < 4) return null;
   const kx = Math.cos(L[0][0] * Math.PI / 180), xy = L.map(p => [p[1] * kx, -p[0]]);
   const x0 = Math.min(...xy.map(p => p[0])), y0 = Math.min(...xy.map(p => p[1]));
@@ -55,6 +54,15 @@ function socForma(punti, via = 200, max = 120) {
     return [Math.round((p[0] - x0) / lato * 1000), Math.round((p[1] - y0) / lato * 1000)];
   });
 }
+
+/** Il percorso vero, per chi sceglie la mappa: sempre senza le estremita', e sfoltito. */
+function socLinea(punti) {
+  const P = uscTaglia(punti || [], [], 200).punti;
+  if (P.length < 4) return null;
+  const idx = trSfoltisci({ la: P.map(p => p[0]), lo: P.map(p => p[1]), m: P.map(() => 0), rotto: [] }, 4, 160);
+  return trScrivi(idx.map(i => [Math.round(P[i][0] * 1e5), Math.round(P[i][1] * 1e5)]));
+}
+const socPuntiLinea = s => trLeggi(s, 2).map(p => [p[0] / 1e5, p[1] / 1e5]).filter(p => Math.abs(p[0]) <= 85 && Math.abs(p[1]) <= 180);
 
 const socGiorno = k => k === today() ? '' : dataEstesa(k);
 const socUnisci = (...x) => x.filter(Boolean).join(' · ');
@@ -72,11 +80,12 @@ function socDaSeduta(k, pr = SOC().privacy) {
 }
 
 function socDaCardio(k, rec, pr = SOC().privacy) {
-  const t = cardioTipo(rec.tipo), an = andatura(rec), forma = pr.mappa ? socForma(rec.punti) : null;
+  const t = cardioTipo(rec.tipo), an = andatura(rec), P = pr.mappa ? cardioPunti(rec) : [];
+  const linea = pr.mappa === 'mappa' ? socLinea(P) : null, forma = pr.mappa && !linea ? socForma(P) : null;
   return { rif: 'cardio:' + rec.id, tipo: 'cardio', dati: { titolo: t.n, sotto: socGiorno(k),
     numeri: [...(rec.distanza_m ? [{ v: nf(rec.distanza_m / 1000, 2), l: 'km' }] : []),
       { v: hms2(rec.durata_s || 0), l: 'tempo' }, ...(an ? [{ v: an.v, l: an.u }] : [])],
-    ...(forma ? { forma } : {}) } };
+    ...(linea ? { linea } : forma ? { forma } : {}) } };
 }
 const socDaBadge = t => ({ rif: 'badge:' + t.id, tipo: 'traguardo',
   dati: { titolo: t.n, sotto: t.d, badge: { tipo: t.tipo, liv: badgeLivello(t) } } });
@@ -233,7 +242,12 @@ function socContenuto(p) {
     c.append(t);
   }
   if (d.numeri?.length) c.append(el('div', 'soc-n', d.numeri.map(n => `<span><b>${esc(n.v)}</b>${esc(n.l)}</span>`).join('')));
-  if (d.forma?.length > 3) c.append(socTraccia(d.forma));
+  const linea = d.linea ? socPuntiLinea(d.linea) : [];
+  if (linea.length > 3) {
+    const m = el('div', 'soc-m'), L = [{ punti: linea }];
+    mapViva(m, { percorsi: L, fissa: true, nome: 'Mappa del percorso, tocca per aprirla', tocca: () => mapApri([{ punti: linea }], d.titolo || 'Percorso') });
+    c.append(m);
+  } else if (d.forma?.length > 3) c.append(socTraccia(d.forma));
   for (const r of d.righe || []) c.append(el('div', 'soc-ri', esc(r)));
   return c;
 }
@@ -297,6 +311,20 @@ function socSegChi(chi, nome, fn) {
   return g;
 }
 
+const SOC_PERC = { '': ['Nascosto', 'Solo distanza, tempo e passo.'], forma: ['Disegno', 'La forma del giro, senza dire dove sei.'],
+  mappa: ['Mappa', 'Le strade vere, senza i primi e gli ultimi 200 metri. Chi vede il post sa dove ti alleni.'] };
+/** Quanto mostrare del percorso, e cosa vuol dire. */
+function socPercorso(ora, fn) {
+  const g = el('div', 'seg'), n = el('p', 'hint', SOC_PERC[ora || ''][1]);
+  g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Percorso');
+  for (const [id, [t, d]] of Object.entries(SOC_PERC)) {
+    const b = el('button', null, t); b.setAttribute('aria-pressed', String((ora || '') === id));
+    b.onclick = () => { [...g.children].forEach(x => x.setAttribute('aria-pressed', String(x === b))); n.textContent = d; fn(id || false); };
+    g.append(b);
+  }
+  return [g, n];
+}
+
 /** `rifai(pr)` ridisegna la bozza quando si accendono carichi o percorso. */
 function sheetPubblica(bozza, rifai = null, post = null) {
   const s = SOC(), w = el('div'), pr = { ...s.privacy };
@@ -314,8 +342,8 @@ function sheetPubblica(bozza, rifai = null, post = null) {
   if (rifai) {
     const vg = (k, t, d) => w.append(socLevetta(t, d, pr[k], v => { pr[k] = v; B = rifai(pr); mostra(); }));
     if (bozza.tipo === 'allenamento') vg('carichi', 'Mostra i chili', 'Il totale sollevato e i record stimati.');
-    if (bozza.tipo === 'cardio' && rifai({ ...pr, mappa: true }).dati.forma)
-      vg('mappa', 'Mostra il percorso', 'Solo il disegno, senza i primi e gli ultimi 200 metri e senza la posizione.');
+    if (bozza.tipo === 'cardio' && rifai({ ...pr, mappa: 'forma' }).dati.forma)
+      w.append(el('h3', 'mic-h', 'Percorso'), ...socPercorso(pr.mappa, v => { pr.mappa = v; B = rifai(pr); mostra(); }));
   }
   w.append(el('h3', 'mic-h', 'Chi lo vede'));
   const nota = el('p', 'hint');
@@ -379,7 +407,7 @@ function sheetPostAzioni(p) {
 /* ------------------------------------------------- l'immagine da mandare fuori */
 /** 1080x1350, le stesse tinte della cartolina: per Instagram, o per chi l'app non ce l'ha. */
 function socDisegna(p) {
-  const W = 1080, H = 1350, M = 84, T = CART_T.scuro, d = p.dati || {}, cv = document.createElement('canvas');
+  const W = 1080, H = 1350, M = 84, T = CART_T.scuro, d = { ...(p.dati || {}) }, cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const x = cv.getContext('2d'), F = '-apple-system, system-ui, "Segoe UI", sans-serif', tenue = 'rgba(255,255,255,.6)';
   x.fillStyle = T.fondo; x.fillRect(0, 0, W, H);
@@ -400,6 +428,7 @@ function socDisegna(p) {
   if (d.titolo) y = scrivi(d.titolo, '700 84px', T.testo, y, 94, 2) - 20;
   if (d.sotto) y = scrivi(d.sotto, '400 38px', tenue, y, 50, 2);
   if (p.testo) y = scrivi(p.testo, '400 42px', T.testo, y + 46, 58, 5);
+  if (d.linea) d.forma = socForma(socPuntiLinea(d.linea), 0);
   if (d.forma?.length > 3) {
     const w = Math.max(...d.forma.map(q => q[0])), h = Math.max(...d.forma.map(q => q[1]));
     const s = Math.min((W - M * 2) / (w || 1), (920 - y) / (h || 1)), ox = (W - w * s) / 2;
@@ -417,6 +446,9 @@ function socDisegna(p) {
   return cv;
 }
 async function socImmagine(p) {
+  // di un'uscita c'e' ancora il percorso vero: la cartolina ha la mappa, la foto e l'adesivo
+  const rif = SOC().post.find(x => x.id === p.id)?.rif || '', r = rif.startsWith('cardio:') && Object.values(cardioTutti()).flat().find(x => 'cardio:' + x.id === rif);
+  if (r) { sheetCartolina(r); return; }
   const blob = await new Promise(r => socDisegna(p).toBlob(r, 'image/png'));
   if (blob) await logoConsegna(blob, `breek-post-${dkey(new Date(p.quando))}.png`);
   else toast('Non riesco a generare l\'immagine');

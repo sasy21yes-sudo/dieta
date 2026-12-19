@@ -1586,7 +1586,7 @@ function sezGymCardio(v, k) {
     r.innerHTML = `<span class="gg"><b>${String(d.getDate()).padStart(2, '0')}</b>
         <em>${['do', 'lu', 'ma', 'me', 'gi', 've', 'sa'][d.getDay()]}</em></span>
       <span class="grow"><span class="n">${esc(x.t.n)}${
-        x.r.punti?.length ? ' <span class="pill">tracciato</span>' : ''}</span>
+        x.r.tr || x.r.punti?.length ? ' <span class="pill">tracciato</span>' : ''}</span>
         <span class="m">${det.join(' \u00b7 ')}</span>
         <span class="bar"><i style="width:${((x.r.durata_s || 0) / maxS * 100).toFixed(1)}%"></i></span></span>
       <span class="t">${nf(x.kcal)}<em>kcal</em></span>

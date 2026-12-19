@@ -1532,13 +1532,6 @@ html.camf-on #toast{z-index:90}
 .cd-r .pill{font-style:normal}
 .cd-prev{margin:8px 0 12px;border-radius:12px;overflow:hidden;background:var(--wash)}
 .cd-prev canvas{width:100%;height:auto;display:block}
-.cd-live{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 6px;
-  text-align:center}
-.cd-live .v{background:var(--wash);border-radius:11px;padding:12px 6px}
-.cd-live .n{display:block;font-family:var(--mono);font-size:22px;font-weight:700;
-  font-variant-numeric:tabular-nums;line-height:1.1}
-.cd-live .u{display:block;font-family:var(--mono);font-size:9px;
-  color:var(--ink-3);margin-top:3px}
 .seg.wrap{flex-wrap:wrap}
 /* i gruppi muscolari come pastiglie: quattordici voci su un telefono vanno a
    capo da sole, e non devono diventare quattordici bottoni alti quaranta */
@@ -2874,3 +2867,70 @@ h2.sec+.soc-r{border-top:0}
 .soc-co .soc-i{margin:-8px -10px 0 0;color:var(--ink-3)}
 .soc-f{display:flex;gap:8px;margin-top:12px}
 .soc-f input{flex:1;min-width:0;min-height:44px;padding:0 14px;border:0;border-radius:22px;background:var(--wash);color:var(--ink);font:inherit;font-size:17px}
+
+/* =============================================================== le mappe */
+.map{position:relative;overflow:hidden;background:var(--wash)}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.map-f{position:absolute;left:8px;bottom:6px;font-size:11px;line-height:1.2;color:var(--ink-2);text-decoration:none;padding:2px 6px;border-radius:6px;
+  background:color-mix(in srgb,var(--paper) 72%,transparent)}
+.map-f[hidden]{display:none}
+.map-b{position:absolute;right:12px;bottom:12px;width:44px;height:44px;border:0;border-radius:50%;display:grid;place-items:center;
+  background:var(--paper);color:var(--pine);box-shadow:0 2px 10px rgba(0,0,0,.18);cursor:pointer}
+.map-b[hidden]{display:none}
+.btn.map-si{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);white-space:nowrap;background:var(--paper);box-shadow:0 2px 10px rgba(0,0,0,.14)}
+.map-piena{position:fixed;inset:0;z-index:70;background:var(--bg)}
+.map-box{position:absolute;inset:0}
+.map-t{position:absolute;left:12px;right:12px;top:calc(var(--safe-t) + 10px);display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
+.map-t b{font-size:17px;font-weight:600;padding:10px 16px;border-radius:22px;background:var(--paper);box-shadow:0 2px 10px rgba(0,0,0,.14)}
+.map-t .map-b{position:static;pointer-events:auto;flex:none}
+.map-piena .map-b:not(.map-t .map-b){bottom:calc(var(--safe-b) + 18px)}
+.map-piena .map-f{bottom:calc(var(--safe-b) + 8px)}
+.map-n{position:absolute;left:50%;bottom:calc(var(--safe-b) + 46px);transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:9px 14px;border-radius:18px;
+  background:var(--paper);font-size:12px;color:var(--ink-2);white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.14)}
+.map-n i{width:20px;height:6px}.map-n span:first-child{margin-right:6px}.map-n span:last-child{margin-left:6px}
+.soc-m{height:210px;border-radius:12px;margin-top:10px}
+.usc-m{height:240px;border-radius:14px;margin:10px 0 4px}
+
+/* ------------------------------------------------- l'uscita, dal vivo */
+.usc{position:fixed;inset:0;z-index:35;display:flex;flex-direction:column;background:var(--bg)}
+.usc[hidden]{display:none}
+.usc-map{flex:1;min-height:0}
+.usc-map .map-f{bottom:24px}.usc-map .map-b{bottom:30px}.usc-map .map-si{bottom:54px}
+.usc-top{position:absolute;left:12px;right:12px;top:calc(var(--safe-t) + 10px);display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.usc-top .map-b{position:static;pointer-events:auto}
+.usc-gps{display:flex;align-items:center;gap:7px;padding:9px 14px;border-radius:20px;background:var(--paper);font-size:13px;font-weight:500;box-shadow:0 2px 10px rgba(0,0,0,.14)}
+.usc-gps::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--ink-3)}
+.usc-gps.ok::before{background:var(--pine)}.usc-gps.cosi::before{background:var(--amber)}.usc-gps.ko::before{background:var(--alert)}
+.usc-p{background:var(--paper);padding:18px 18px calc(var(--safe-b) + 14px);border-radius:18px 18px 0 0;margin-top:-18px;position:relative;max-height:66vh;overflow-y:auto}
+.usc-p h2{margin:0 0 4px;font-size:22px}
+.usc-p .muted{margin:0 0 8px}
+.usc-g{display:grid;grid-template-columns:repeat(6,1fr);gap:16px 8px}
+.usc-g span{grid-column:span 2;font-size:13px;color:var(--ink-2)}
+.usc-g .max{grid-column:span 3}
+.usc-g b{display:block;font-size:25px;font-weight:600;color:var(--ink);line-height:1.15;font-variant-numeric:tabular-nums}
+.usc-g .max b{font-size:46px;font-weight:700;letter-spacing:-.02em}
+.usc-g i{font-style:normal}
+.usc-b{display:flex;gap:10px;margin-top:18px}
+.usc-b .btn,.usc-via{flex:1;min-height:56px;font-size:18px}
+.usc-via{margin-top:12px}
+#uscbar{position:fixed;left:8px;right:8px;bottom:calc(var(--safe-b) + 58px);z-index:19;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;border:0;
+  border-radius:14px;background:var(--pine);color:#fff;font:inherit;font-size:15px;font-variant-numeric:tabular-nums;cursor:pointer}
+#uscbar b{font-weight:600}
+
+/* la scheda di una sessione */
+.usc-n{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px;margin:14px 0 4px;font-size:13px;color:var(--ink-2)}
+.usc-n b{display:block;font-size:21px;font-weight:600;color:var(--ink);line-height:1.2;font-variant-numeric:tabular-nums}
+.usc-k>div{display:grid;grid-template-columns:32px 1fr 52px 48px;align-items:center;gap:8px;min-height:30px;font-size:14px;font-variant-numeric:tabular-nums}
+.usc-k span{color:var(--ink-2)}.usc-k span:last-child{font-size:12px;text-align:right}
+.usc-k b{font-weight:500;text-align:right}
+.usc-k i{height:10px;display:block}
+.usc-k u{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--pine-line)}
+.usc-k .top u{background:var(--pine)}.usc-k .top b{font-weight:700}
+.usc-q svg{display:block;width:100%;height:92px;touch-action:pan-y}
+.usc-r{display:grid;grid-template-columns:1fr auto 1.2fr;gap:10px;align-items:baseline;min-height:34px;font-size:15px;font-variant-numeric:tabular-nums}
+.usc-r span:last-child{font-size:13px;color:var(--ink-2);text-align:right}
+.cd-prev canvas{max-height:42vh;width:auto;max-width:100%;margin:0 auto}
+.cd-prev{min-height:120px;transition:opacity .2s}
+.cd-prev.attesa{opacity:.5}
+.cd-prev.vuoto{background:#6d7278}
+.act-pie{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}

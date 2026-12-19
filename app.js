@@ -4474,6 +4474,7 @@ async function init() {
   route();
   persist();
   registraSW();
+  setTimeout(uscRipresa, 900);
   // la copia automatica non compete col primo disegno
   if (typeof copiaSeServe === 'function') setTimeout(copiaSeServe, 1500);
   // gli avvisi della community: una volta all'apertura, e se la rete non c'e' pazienza

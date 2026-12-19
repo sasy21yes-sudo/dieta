@@ -1021,6 +1021,77 @@ async function casiSociale() {
     && [...document.querySelectorAll('#tabbar a')].every(a => ROUTES[a.dataset.tab]) && Object.keys(VOCE).every(k => ROUTES[k]));
 }
 
+/** Le uscite: corse finte di cui si sa la distanza vera. */
+async function casiUscite() {
+  let seme = 7;
+  const caso = () => (seme = seme * 16807 % 2147483647) / 2147483647, gauss = () => Math.sqrt(-2 * Math.log(caso() || 1e-9)) * Math.cos(2 * Math.PI * caso());
+  // un giro tondo a 3 m/s col GPS che trema di 4 metri, un salto ogni tanto e una sosta
+  const giro = ({ min = 20, vel = 3, sosta = 0, buco = null, salti = .01 } = {}) => {
+    const fix = []; let s = 0, ex = 0, ey = 0, mov = 0;
+    for (let t = 0; t < min * 60; t++) {
+      const v = sosta && t > 300 && t < 300 + sosta ? 0 : vel; s += v; if (v) mov++;
+      ex = ex * .967 + gauss(); ey = ey * .967 + gauss();
+      if (buco && t > buco[0] && t < buco[1]) continue;
+      const j = caso() < salti ? 90 : 0, a = s / 300;
+      fix.push({ t, la: 41.9 + (300 * Math.sin(a) + ey + j) / 111195, lo: 12.5 + (300 * Math.cos(a) + ex + j) / 82765, acc: 6, alt: 50 + 20 * Math.sin(t / 200) + gauss(), aacc: 4 });
+    }
+    return { fix, d: s, mov };
+  };
+  const a = giro(), r = trRecord(a.fix, 'corsa');
+  verifica('gps: la distanza sta entro il 3%', Math.abs(r.distanza_m / a.d - 1) < .03, r.distanza_m + ' su ' + a.d);
+  const f = giro({ vel: 0, salti: 0 }), rf = trElabora(f.fix, 'corsa');
+  verifica('gps: da fermi non si fa strada', rf.d[rf.d.length - 1] < 30, rf.d[rf.d.length - 1]);
+  const b = giro({ sosta: 120 }), rb = trRecord(b.fix, 'corsa');
+  verifica('gps: una sosta si toglie dal tempo', Math.abs(rb.durata_s - b.mov) < 25 && rb.totale_s === 1199, rb.durata_s + ' su ' + b.mov);
+  const c = giro({ buco: [600, 700] }), rc = trRecord(c.fix, 'corsa');
+  verifica('gps: un buco si dichiara e si tratteggia', rc.buchi_s >= 95 && rc.rotti.length >= 1);
+  const pz = trRecord(a.fix.filter(x => x.t < 400 || x.t > 700), 'corsa', { pause: [[400, 700]] });
+  verifica('gps: quello che succede in pausa non conta', Math.abs(pz.distanza_m - 2700) < 120 && Math.abs(pz.durata_s - 900) < 8, pz.distanza_m + ' ' + pz.durata_s);
+  verifica('uscita: i chilometri fanno il totale', r.km.reduce((x, k) => x + k[0], 0) === r.distanza_m && Math.abs(r.km.reduce((x, k) => x + k[1], 0) - r.durata_s) <= 2, JSON.stringify(r.km));
+  verifica('uscita: il chilometro migliore non e\' piu\' lento del migliore intero', r.best[1000] <= Math.min(...r.km.filter(k => k[0] === 1000).map(k => k[1])) + 1);
+  verifica('uscita: la salita non conta il tremore', Math.abs(r.salita_m - trSalita(a.fix.map(x => 50 + 20 * Math.sin(x.t / 200)))) < 8, r.salita_m);
+  const vv = trVivo('corsa'); for (const x of a.fix) trAggiungi(vv, x);
+  verifica('uscita: dal vivo e alla fine dicono lo stesso', Math.abs(vv.d / r.distanza_m - 1) < .01 && vv.km.length === 3, Math.round(vv.d) + ' ' + r.distanza_m);
+  const P = cardioPunti(r);
+  verifica('uscita: il percorso sta in poco posto e torna com\'era', r.tr.length < 2500 && Math.abs(P[0][0] - 41.9) < .001 && Math.abs(P[P.length - 1][2] - r.durata_s) <= 1 && P[5][3] > 25 && P[5][3] < 75, r.tr.length);
+  verifica('uscita: le vecchie sessioni hanno ancora i punti', cardioPunti({ punti: [[1, 2, 3]] }).length === 1 && !cardioPunti({}).length);
+  verifica('cadenza: 170 passi si leggono, il rumore no', Math.abs(trCadenza(Array.from({ length: 180 }, (_, i) => 9.8 + 5 * Math.abs(Math.sin(Math.PI * 170 / 60 * i / 30))), 30, 'corsa') - 170) <= 3
+    && trCadenza(Array.from({ length: 180 }, () => 9.8 + gauss() * 2), 30, 'corsa') === null);
+
+  const rec = { ...r, quando: '2026-05-02T07:00:00.000Z' }, g = trDaFile(trGpx(rec, 'Corsa & "giro"')), g2 = trRecord(g.fix, g.tipo, { buco: 90 });
+  verifica('gpx: esce e rientra uguale', g.tipo === 'corsa' && g.quando === rec.quando && Math.abs(g2.distanza_m / r.distanza_m - 1) < .03, g2.distanza_m + ' ' + r.distanza_m);
+  for (const [t, n] of [['<gpx>', 'rotto'], ['<gpx></gpx>', 'vuoto'], ['<gpx><trk><trkseg><trkpt lat="1" lon="2"/><trkpt lat="1" lon="3"/></trkseg></trk></gpx>', 'senza orari']]) {
+    let m = ''; try { trDaFile(t); } catch (e) { m = e.message; }
+    verifica('gpx: un file ' + n + ' dice cosa manca', m.length > 10, m);
+  }
+
+  verifica('calorie: piano in bici non e\' come forte', metCardio({ tipo: 'bici', durata_s: 3600, distanza_m: 12000 }) === 4 && metCardio({ tipo: 'bici', durata_s: 3600, distanza_m: 27000 }) === 12 && metCardio({ tipo: 'bici', durata_s: 3600 }) === 7.5);
+  const l = socLinea(P), LP = socPuntiLinea(l), inizio = haversine(P[0], LP[0]);
+  verifica('post: la mappa parte senza i primi e gli ultimi 200 metri', inizio > 195 && haversine(P[P.length - 1], LP[LP.length - 1]) > 195 && l.length < 3000, inizio);
+  stato({ palestra: { cardio: { [today()]: [{ id: 'q', ...r, kcal: 200 }] }, sessioni: {}, schede: [] } }); delete S.sociale;
+  const d = socDaCardio(today(), cardioDi(today())[0]).dati, dm = socDaCardio(today(), cardioDi(today())[0], { mappa: 'mappa' }).dati, df = socDaCardio(today(), cardioDi(today())[0], { mappa: 'forma' }).dati;
+  verifica('post: niente, disegno o mappa, e si parte da niente', !d.linea && !d.forma && dm.linea && !dm.forma && df.forma && !df.linea);
+  SOC().privacy.mappa = true; verifica('post: chi mostrava il percorso resta al disegno', SOC().privacy.mappa === 'forma'); delete S.sociale;
+
+  // le mappe: proiezione, lettura, e nessuna richiesta senza un si'
+  const v = mapVista(P, 390, 300), q = P.map(p => mapPunto(p[0], p[1])).map(mapSu(v, 390, 300));
+  verifica('mappa: il percorso ci sta tutto', q.every(p => p[0] >= 29 && p[0] <= 361 && p[1] >= 29 && p[1] <= 271));
+  const T = mapLeggi(new Uint8Array([26, 28, 10, 5, 119, 97, 116, 101, 114, 18, 13, 24, 3, 34, 9, 9, 0, 0, 18, 20, 0, 0, 20, 15, 40, 128, 32, 120, 2, 0].slice(0, 30)).buffer);
+  verifica('mappa: una tile si legge', T.water?.pezzi[0].tipo === 3 && T.water.pezzi[0].linee[0].join() === '0,0,10,0,10,10' && T.water.pezzi[0].linee[0].chiusa, JSON.stringify(T));
+  const vera = window.fetch; let chieste = 0; window.fetch = (...x) => { chieste++; return vera(...x); };
+  const w = document.createElement('div'); w.style.cssText = 'width:300px;height:200px'; document.body.append(w);
+  delete S.settings.mappe; const m = mapViva(w, { percorsi: [{ punti: P }], fissa: true }); await new Promise(z => setTimeout(z, 120));
+  verifica('mappa: senza un si\' non parte niente', chieste === 0 && w.textContent.includes('Mostra la mappa'), chieste);
+  m.via(); w.remove(); window.fetch = vera;
+
+  sheetCardioRec(today(), 0);
+  const tx = document.querySelector('#sheet-body').textContent;
+  verifica('uscita: la scheda si apre', /Chilometri/.test(tx) && /Quota/.test(tx) && /Tratti più veloci/.test(tx) && !/undefined|null|NaN/.test(tx));
+  for (const o of [{ stile: 'linea' }, { stile: 'adesivo' }, { stile: 'linea', formato: 'storia' }]) { const cv = await disegnaCartolina(cardioDi(today())[0], o); verifica('cartolina: ' + JSON.stringify(o), cv.width === 1080 && cv.height === (o.formato ? 1920 : o.stile === 'adesivo' ? 1080 : 1350)); }
+  verifica('cartolina: anche senza percorso', (await disegnaCartolina({ tipo: 'yoga', durata_s: 1800, kcal: 90 })).width === 1080);
+  closeSheet();
+}
+
 /** Le schede archiviate: via dagli elenchi, non dallo storico. */
 function casiArchivio() {
   const riga = { ex: catalogo()[0].id, serie: 3, reps: 8 }, ieri = addDays(today(), -1);
@@ -1115,7 +1186,7 @@ function casiCorpoVero() {
   const out = document.getElementById('esito');
   try {
     await caricaApp();
-    for (const f of [casiMese, casiPrevisione, casiAttivita, casiMisure, casiDiario, casiScarico, casiCalendario, casiSpunti, casiPrevisioni, casiTarget, casiGeneraSettimana, casiLeve, casiAllinea, casiMicro, casiRango, casiComposizione, casiBilanciere, casiLogo, casiProfilo, casiArchivio, casiSociale, casiCorpoVero, casiVuoto]) {
+    for (const f of [casiMese, casiPrevisione, casiAttivita, casiMisure, casiDiario, casiScarico, casiCalendario, casiSpunti, casiPrevisioni, casiTarget, casiGeneraSettimana, casiLeve, casiAllinea, casiMicro, casiRango, casiComposizione, casiBilanciere, casiLogo, casiProfilo, casiArchivio, casiSociale, casiUscite, casiCorpoVero, casiVuoto]) {
       try { await f(); } catch (e) { verifica(f.name + ' non deve lanciare', false, e.message); }
     }
   } catch (e) {

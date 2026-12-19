@@ -93,6 +93,9 @@ async function controlli() {
   v('avvisi: letti una volta', (await chiama(b, 'GET', '/io')).avvisi === 0);
   v('un altro non cancella il mio post', await chiama(a, 'DELETE', '/post/' + pa.id) && (await chiama(b, 'GET', '/post/' + pa.id)).s === 200);
 
+  const linea = async (locale, l) => { const { id } = await chiama(c, 'PUT', '/post', { locale, tipo: 'cardio', chi: 'amici', dati: { titolo: 'Corsa', linea: l } }); const r = (await chiama(c, 'GET', '/post/' + id)).dati.linea; await chiama(c, 'DELETE', '/post/' + id); return r; };
+  v('post: la mappa di un percorso passa', await linea('m1', '_p~iF~ps|U_ulLnnqC') === '_p~iF~ps|U_ulLnnqC');
+  v('post: altro al suo posto no', await linea('m2', '<script>1</script>') === undefined && await linea('m3', '_'.repeat(3001)) === undefined);
   const sch = { formato: 'dieta-scambio/1', parti: { schede: { schede: [{ nome: 'Spinta' }] } } };
   v('invii: fra amici si\'', (await chiama(b, 'POST', '/invii/' + a.id, { titolo: 'Spinta', contenuto: sch })).s === 200);
   const inv = (await chiama(a, 'GET', '/invii')).invii;

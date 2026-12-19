@@ -62,7 +62,10 @@ giorno.js    strati del diario per giorno       piano.js      profili + editor d
 palestra.js  registro, mappa, forma-fatica      seduta.js     seduta guidata, resoconto
 bilanciere.js video del bilanciere: segue il disco, conta le ripetizioni,
              velocita' e traiettoria (motore + schermata)
-carico.js    scarico e acciacchi                cardio.js     cardio, sport, GPS
+carico.js    scarico e acciacchi                cardio.js     cardio e sport a mano
+traccia.js   motore del GPS: filtro, soste, chilometri, salita, GPX (solo conti)
+uscita.js    uscita dal vivo, scheda di una sessione, cartolina
+mappa.js     mappe: tile vettoriali lette e disegnate qui
 peso.js      pesate anomale, ciclo              spesa.js      spesa e dispensa
 prodotti.js  prodotti, codici a barre, OFF      foto.js / camera.js  foto e fotocamera
 allinea.js   riallineare uno scatto: sposta, scala, ruota, specchia
@@ -88,7 +91,8 @@ test.html / test.js   controlli fissi
 - **Niente notifiche locali programmate** né esecuzione in background: i
   promemoria sono un file `.ics` con `VALARM`. Il push vero richiederebbe un
   server (Cloudflare Worker + VAPID): è un'aggiunta, non c'è.
-- **GPS solo a schermo acceso** (Wake Lock), e lo si dice prima di partire.
+- **GPS solo a schermo acceso** (Wake Lock), e lo si dice prima di partire. Chi ha
+  un orologio importa il suo GPX o TCX (`trDaFile()`).
 - **Nessuna API web legge HealthKit**: passi e sonno arrivano da un Comando iOS
   che apre `#/importa?passi=…`.
 - I dati possono sparire (svuotare Safari, reinstallare, memoria piena): il
@@ -191,6 +195,16 @@ test.html / test.js   controlli fissi
 - **Schede archiviate** (`archiviata`): chi fa scegliere una scheda legge
   `schedeVive()`; `schede()` e `scheda(id)` le trovano ancora, perche' lo
   storico ne ha bisogno. Archiviare toglie anche da programma e calendario.
+- **Le uscite** (`traccia.js`): la distanza e' una sola funzione, `trElabora()`, per
+  il vivo, il salvataggio e i file; una modifica si prova su corse finte di cui si
+  sa la distanza (`casiUscite()`). `durata_s` e' il tempo in movimento, `totale_s`
+  ha dentro le soste. Un buco del GPS conta in linea d'aria, si dichiara
+  (`buchi_s`) e si tratteggia; un tratto col buco non fa un record. I punti stanno
+  compressi in `tr`: si leggono con `cardioPunti()`, mai da `punti` (solo le
+  sessioni vecchie). L'uscita in corso si scrive a pezzi in `dieta.traccia.*`.
+- **Le mappe** (`mappa.js`) partono solo dopo un si' (`mapSi()`), perche' il server
+  delle tile vede la zona. `MAP_FIRMA` sta su ogni mappa e ogni immagine con una
+  mappa: la licenza lo chiede. La cache e' `dieta-mappe`, fuori da quella del SW.
 - `allenatoIl(k)` è l'unica regola per "mi sono allenato"; `cardioDi()` è
   l'unico registro di cardio e sport.
 - Le costanti di letteratura (Banister, OMS, pavimento dei grassi 0,6 g/kg,
@@ -239,8 +253,9 @@ test.html / test.js   controlli fissi
   parte del profilo.
 - **Mai condivisi, e senza interruttore**: peso, misure, foto dei progressi,
   calorie e diario, sonno, ciclo, dolori. I chili sollevati e il percorso
-  partono solo se lo si sceglie. Del GPS parte la forma (`socForma()`, 0–1000,
-  senza i primi e gli ultimi 200 m), mai una coordinata.
+  partono solo se lo si sceglie. Del GPS si sceglie: niente (di partenza), la
+  forma (`socForma()`, 0–1000) o la mappa (`socLinea()`, coordinate vere). **I
+  primi e gli ultimi 200 m non partono mai** (`uscTaglia()`).
 - **Niente si pubblica da solo**: `socProposte()` propone, l'utente condivide.
 - Le regole di chi vede cosa stanno **nel server**, che l'app si puo' aggirare;
   un campo nuovo in un post va aggiunto a `datiPost()` o `pezzo()` in
