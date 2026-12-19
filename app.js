@@ -926,6 +926,12 @@ function extraFrequenti(k = today(), quanti = 6) {
   return [...conti.values()].sort((x, y) => y.punti - x.punti).slice(0, quanti);
 }
 
+/** La stessa voce, registrata un'altra volta: senza foto, con cosa c'era dentro. */
+function rifaiExtra({ nome, kcal, p, c, g, fibre, ricetta, ing }) {
+  return { nome, kcal, p, c: c || 0, g: g || 0, fibre: fibre || 0,
+           ...(ricetta ? { ricetta } : {}), ...(ing ? { ing } : {}) };
+}
+
 /* ------------------------------------------------------- giorni in pausa
 
    Vacanza, influenza, trasferta. Fino a ieri quella settimana entrava nella
@@ -1828,7 +1834,8 @@ function viewOggi(v) {
   // fuori piano: su un giorno che deve ancora arrivare non c'e' niente da
   // aggiungere, e il bottone chiederebbe di registrare una cena di giovedi'
   if (!futuro) v.append(listaExtra(k, d, true));
-  // la sfida in fondo: e' un gioco, non la ragione per cui si apre la giornata
+  // il rango e la sfida in fondo: sono un gioco, non la ragione per cui si apre la giornata
+  if (k === today() && typeof rigaRango === 'function') v.append(rigaRango(k));
   if (k === today() && typeof cardSfida === 'function') {
     const cs = cardSfida(k); if (cs) v.append(cs);
   }
@@ -1975,9 +1982,8 @@ function cardExtraEAggiungi(k, d, conPiano) {
       b.innerHTML = `<span class="n">${esc(f.nome)}</span>`
         + `<span class="k">${nf(f.kcal)} kcal</span>`;
       b.onclick = () => {
-        const { nome, kcal, p, c: cc, g: gr, fibre } = f;
-        day(k).extra.push({ nome, kcal, p, c: cc || 0, g: gr || 0, fibre: fibre || 0 });
-        save(); route(); toast(nome + ' registrato');
+        day(k).extra.push(rifaiExtra(f));
+        save(); route(); toast(f.nome + ' registrato');
       };
       chips.append(b);
     }
@@ -2254,8 +2260,7 @@ function sheetExtra(k) {
       b.innerHTML = `<span class="n">${esc(f.nome)}</span>`
         + `<span class="k">${nf(f.kcal)} kcal</span>`;
       b.onclick = () => {
-        const { nome, kcal, p, c, g: gr, fibre } = f;
-        day(k).extra.push({ nome, kcal, p, c: c || 0, g: gr || 0, fibre: fibre || 0 });
+        day(k).extra.push(rifaiExtra(f));
         save(); closeSheet(); route(); toast('Registrato');
       };
       chips.append(b);
@@ -3122,15 +3127,29 @@ function viewCorpo(v) {
      che si fa guardandola. */
   if (C.bf != null) {
     const cm = typeof cambioComposizione === 'function' ? cambioComposizione(k) : null;
-    cc.append(el('div', 'cmp-big',
-      `<b class="mono">${nf(C.bf, 1)}<em>%</em></b><span>di grasso, su ${nf(C.peso, 1)} kg</span>`));
-    cc.append(divisionePeso(C));
+    /* Kg o percentuale si sceglie, e vale per tutta la carta: barre, tabella
+       e frase. Il titolo dice la grassa nell'**altra** unita', cosi' nessuno
+       dei due numeri sparisce e non stanno mai mischiati in una colonna. */
+    const pct = S.settings.compUnita === 'pct';
+    
+    const seg = el('div', 'seg comp-u');
+    for (const [id, lab] of [['kg', 'Chili'], ['pct', 'Percentuale']]) {
+      const b = el('button', null, lab);
+      b.setAttribute('aria-pressed', String((id === 'pct') === pct));
+      b.onclick = () => { S.settings.compUnita = id; save(); route(); };
+      seg.append(b);
+    }
+    cc.append(seg);
+    cc.append(el('div', 'cmp-big', pct
+      ? `<b class="mono">${nf(C.fm, 1)}<em>kg</em></b><span>di grasso, su ${nf(C.peso, 1)} kg</span>`
+      : `<b class="mono">${nf(C.bf, 1)}<em>%</em></b><span>di grasso, su ${nf(C.peso, 1)} kg</span>`));
+    cc.append(divisionePeso(C, pct));
     const conT = C.t.peso != null && C.t.bf != null;
     const tFm = conT ? C.t.peso * C.t.bf / 100 : null;
     const tLbm = conT ? (C.t.lbm ?? C.t.peso - tFm) : null;
     const cmp = el('div', 'cmp');
     cmp.append(el('div', 'cmp-h',
-      `<span>kg</span><span>Ora</span><span>Mese</span><span>${conT ? 'Rif.' : ''}</span>`));
+      `<span>${pct ? '% del peso' : 'kg'}</span><span>Ora</span><span>Mese</span><span>${conT ? 'Rif.' : ''}</span>`));
     const sg = x => x == null ? '—' : (x > 0.05 ? '+' : x < -0.05 ? '−' : '') + nf(Math.abs(x), 1);
     const rowC = (lab, now, d, tgt, buono, cls = '') => {
       const col = d == null || Math.abs(d) < 0.1 ? '' : buono(d) ? 'good' : 'dn';
@@ -3139,12 +3158,22 @@ function viewCorpo(v) {
          <span class="mono ${col}">${sg(d)}</span>
          <span class="mono muted">${tgt == null ? '' : nf(tgt, 1)}</span>`));
     };
-    rowC('Massa magra', C.lbm, cm?.dLbm, tLbm, d => d > 0);
-    rowC('Massa grassa', C.fm, cm?.dFm, tFm, d => d < 0);
-    rowC('Peso', C.peso, cm ? cm.ora.peso - cm.prima.peso : null, conT ? C.t.peso : null,
-      () => true, 'tot');
+    if (pct) {
+      const tBf = conT ? tFm / (tFm + tLbm) * 100 : null;
+      rowC('Massa magra', 100 - C.bf, cm ? -cm.dBf : null, conT ? 100 - tBf : null, d => d > 0);
+      rowC('Massa grassa', C.bf, cm?.dBf, tBf, d => d < 0);
+    } else {
+      rowC('Massa magra', C.lbm, cm?.dLbm, tLbm, d => d > 0);
+      rowC('Massa grassa', C.fm, cm?.dFm, tFm, d => d < 0);
+      rowC('Peso', C.peso, cm ? cm.ora.peso - cm.prima.peso : null, conT ? C.t.peso : null,
+        () => true, 'tot');
+    }
     cc.append(cmp);
-    cc.append(el('p', 'hint', cm
+    cc.append(el('p', 'hint', cm && pct
+      ? `Nell'ultimo mese la quota di grasso e' ${cm.dBf < 0 ? 'scesa' : 'salita'} di ${nf(Math.abs(cm.dBf), 1)} punti. `
+        + 'La massa magra in percentuale puo\' salire anche solo perche\' scende il grasso: per sapere '
+        + 'se hai messo muscolo guarda i chili.'
+      : cm
       ? `Nell'ultimo mese la massa grassa e' ${cm.dFm < 0 ? 'scesa' : 'salita'} di ${nf(Math.abs(cm.dFm), 1)} kg `
         + `e la magra ${cm.dLbm >= 0 ? 'salita' : 'scesa'} di ${nf(Math.abs(cm.dLbm), 1)} kg.`
         + (conT ? ` Al riferimento mancano ${nf(Math.max(0, C.fm - tFm), 1)} kg di grassa`
@@ -3166,6 +3195,8 @@ function viewCorpo(v) {
   bBia.onclick = () => sheetBia(k);
   cc.append(bBia);
   v.append(cc);
+  const calc = typeof cardCalcoli === 'function' ? cardCalcoli(k, C) : null;
+  if (calc) v.append(calc);
 
   /* --- misure --- */
   const cm = el('div', 'card');
@@ -3562,21 +3593,23 @@ function weightCard(k, dentro = false) {
  * scambiano. Due barre allineate sulla stessa scala lo fanno vedere e basta.
  * La scala e' condivisa fra "ora" e "target", o confrontarle non direbbe niente.
  */
-function divisionePeso(C) {
+function divisionePeso(C, pct = false) {
   // senza riferimento la seconda barra non c'e': prima usciva con larghezze NaN
   const conT = C.t.peso != null && C.t.bf != null;
   const tFm = conT ? C.t.peso * C.t.bf / 100 : 0;
   const tLbm = conT ? (C.t.lbm ?? C.t.peso - tFm) : 0;
+  // in percentuale ogni barra e' lunga uguale: si confronta come e' divisa
   const max = Math.max(C.peso, tFm + tLbm) || 1;
   const box = el('div', 'dvp');
   const barra = (lab, magra, grassa, cls) => {
+    const tutto = pct ? magra + grassa : max;
     const r = el('div', 'dvp-r' + (cls ? ' ' + cls : ''));
     r.innerHTML = `<span class="l">${lab}</span>
       <span class="t">
-        <i class="m" style="width:${(magra / max * 100).toFixed(1)}%"></i>
-        <i class="g" style="width:${(grassa / max * 100).toFixed(1)}%"></i>
+        <i class="m" style="width:${(magra / tutto * 100).toFixed(1)}%"></i>
+        <i class="g" style="width:${(grassa / tutto * 100).toFixed(1)}%"></i>
       </span>
-      <span class="v mono">${nf(magra + grassa, 1)}</span>`;
+      <span class="v mono">${pct ? nf(grassa / tutto * 100, 1) + '%' : nf(magra + grassa, 1)}</span>`;
     return r;
   };
   box.append(barra('Ora', C.lbm, C.fm));
@@ -4155,7 +4188,7 @@ function sheetProfilo() {
      la riempiono e gli ingredienti che compongono le ricette. E ogni voce
      nomina **una** schermata: "Il piano" e "Quello che mangi" erano etichette
      a cui rispondevano tre pagine diverse. */
-  vai('Chi sei', 'persona', 'Nome, eta\', altezza, peso di partenza, e quali parti dell\'app ti servono.',
+  vai('Chi sei', 'persona', 'Il tuo rango, i badge, la foto, e i dati su cui si fanno i conti.',
     porta('#/piano', 'profilo'));
   vai('Foto dei progressi', 'fotocamera', 'Uno scatto al giorno nella stessa posa: e\' l\'unico modo '
     + 'di vedere un cambiamento che sulla bilancia non si vede.',
@@ -4376,6 +4409,8 @@ async function init() {
     catch { HX = null; }
     try { CORPO = await (await fetch('data/corpo.json', { cache: 'no-cache' })).json(); }
     catch { CORPO = null; }
+    try { MICRO = await (await fetch('data/micro.json', { cache: 'no-cache' })).json(); }
+    catch { MICRO = null; }
     try { SF = await (await fetch('data/sfide.json', { cache: 'no-cache' })).json(); }
     catch { SF = null; }
   } catch {

@@ -41,6 +41,7 @@ function stato({ log = {}, settings = {}, palestra = {} } = {}) {
   S.palestra = palestra;
   S.piano = {};
   S.model = {};
+  delete S.badge;
   fondiPiano();
   // le memorie dei motori sono indicizzate su conteggi: fra un caso e l'altro
   // possono coincidere, e risponderebbero coi numeri del caso prima
@@ -530,7 +531,9 @@ function casiVuoto() {
   for (const base of ['vuoto', 'esempio']) {
     stato({ settings: { pianoBase: base } });
     const v = document.createElement('div');
-    for (const f of [cardMese, cardAnelliSettimana]) v.append(f());
+    for (const f of [cardMese, cardAnelliSettimana, cardMicro, cardRango, rigaRango, cardRiepilogo]) v.append(f());
+    for (const f of [sheetMicro, sheetRango, sheetScala, sheetBadge, () => sheetBadgeUno('fila-7')]) { f(); v.append(document.querySelector('#sheet-body').cloneNode(true)); }
+    closeSheet();
     viewCorpo(v); viewPrevisioni(v); viewPalestra(v); sezTarget(v); viewDiario(v);
     const t = v.textContent;
     verifica(`piano ${base} senza dati: niente NaN, undefined o null a schermo`,
@@ -601,12 +604,295 @@ async function casiAllinea() {
   verifica('allinea: azzerare e salvare butta la copia', az.blob === blob && !az.orig);
 }
 
+/** I micronutrienti: il conto, i buchi dichiarati, gli integratori a parte. */
+function casiMicro() {
+  const k = addDays(today(), -1);
+  const extra = (...v) => ({ [k]: { pasti: {}, extra: v } });
+  const tofu = { nome: 'tofu 200 g', kcal: 280, p: 32, c: 3, g: 16, fibre: 2 };
+  const riga = (P, id) => P.righe.find(r => r.id === id);
+
+  stato({ log: extra(tofu) });
+  let P = microPeriodo([k]);
+  const ca = MICRO.alimenti.tofu.v.ca * 2;
+  verifica('micro: dal nome "tofu 200 g" esce il calcio di 200 g', vicino(riga(P, 'ca').media, ca, 0.01), riga(P, 'ca').media);
+  verifica('micro: ogni alimento del piano base o ha un dato o e\' un marchio', Object.keys(DBASE.alimenti)
+    .filter(n => !microDi(n)).join() === 'straccetti GG,fette veg salame,formaggio vegano',
+    Object.keys(DBASE.alimenti).filter(n => !microDi(n)).join());
+  verifica('micro: "latte di cocco" non prende la B12 del latte', microDi('latte di cocco').v.b12 === 0);
+  verifica('micro: "Mandorla bio" trova le mandorle, "latte di canapa" niente',
+    microTabella('Mandorla bio') === 'mandorle' && microTabella('latte di canapa') === null);
+
+  stato({ log: extra(tofu, { nome: 'cena fuori', kcal: 900, p: 30, c: 90, g: 40, fibre: 5 }) });
+  P = microPeriodo([k]);
+  verifica('micro: con un buco grande si dice "parziale", mai "sotto"',
+    riga(P, 'fe').stato === 'parziale' && !P.righe.some(r => r.stato === 'basso'), riga(P, 'fe').stato);
+  verifica('micro: il buco compare fra quelli di cui non si sa', P.senza[0]?.nome === 'cena fuori');
+
+  const b12 = extra(tofu);
+  b12[k].integratori = { 'B12 (cianocobalamina)': true };
+  stato({ log: b12 });
+  P = microPeriodo([k]);
+  verifica('micro: la B12 presa non si somma al cibo e non risulta bassa',
+    riga(P, 'b12').media === 0 && riga(P, 'b12').stato === 'integrato', riga(P, 'b12').stato);
+  verifica('micro: senza animali lo zinco ha il riferimento alto', riga(P, 'zn').rif === 16.3, riga(P, 'zn').rif);
+
+  stato({ log: extra({ nome: 'noci brasiliane 30 g', kcal: 198, p: 4, c: 1, g: 20, fibre: 2 }) });
+  verifica('micro: 30 g di noci brasiliane superano il massimo di selenio',
+    riga(microPeriodo([k]), 'se').stato === 'sopra');
+
+  stato({ log: extra({ nome: 'straccetti GG 150 g', kcal: 337, p: 33, c: 5, g: 16, fibre: 11 }) });
+  S.piano.micro = { 'straccetti GG': 'tempeh' };
+  verifica('micro: il collegamento scelto dall\'utente vale e resta una stima',
+    microDi('straccetti GG').stima && riga(microPeriodo([k]), 'mg').media > 0);
+  S.prodotti = [{ id: 'z', nome: 'Soia +', sostituisce: 'latte soia cioccolato', kcal: 60, p: 3, c: 8, g: 2, fibre: 0, micro: { ca: 120, b12: .38 } }];
+  const so = microDi('latte soia cioccolato').v;
+  S.prodotti = [];
+  verifica('micro: l\'etichetta vince sulla tabella, voce per voce',
+    so.ca === 120 && so.b12 === .38 && so.k === MICRO.alimenti['latte soia cioccolato'].v.k);
+  const off = microDaOFF({ calcium_100g: .12, 'vitamin-b12_100g': 3.8e-7, iron_100g: 8 });
+  verifica('micro: Open Food Facts e\' in grammi, e l\'assurdo si scarta',
+    off.ca === 120 && off.b12 === .38 && off.fe === undefined, JSON.stringify(off));
+}
+
+/** Il rango: cosa premia, e cosa non deve premiare. */
+function casiRango() {
+  const gg = n => lastDays(addDays(today(), -1), n);
+  const reg = (kcal, p = 140) => ({ pasti: {}, extra: [{ nome: 'x', kcal, p, c: 250, g: 70, fibre: 30 }] });
+  const log = (n, f) => Object.fromEntries(gg(n).map((k, i) => [k, f(k, i)]).filter(x => x[1]));
+  const libero = { moduli: { piano: false, hyrox: false } };
+  const T = DBASE.target.kcal;
+
+  stato({ log: log(28, () => reg(T)), settings: { ...libero, rango: { x: 10, y: 20, sedute: 3 } } });
+  for (const k of gg(28)) if ([0, 2, 4].includes(dayIdx(k))) S.log[k].allenamento = true;
+  let r = rangoAttuale();
+  verifica('rango: target e tre sedute su tre fanno il massimo', r.ok && r.nome === 'Eroe' && vicino(r.quota, 1, .02), r.quota);
+  const pieno = r.punti;
+  for (const k of gg(28)) S.log[k].allenamento = true;
+  verifica('rango: allenarsi tutti i giorni non da\' piu\' punti', rangoAttuale().punti <= pieno + 20 && rangoAttuale().punti <= rangoAttuale().max,
+    rangoAttuale().punti + ' contro ' + pieno);
+  const meno = gg(28)[10];
+  S.log[meno] = reg(T * 0.5);
+  verifica('rango: mangiare la meta\' vale meno di mangiare il target', quotaPiano(meno) === 0.5 && quotaPiano(gg(28)[11]) === 1);
+  S.log[meno] = reg(0); S.log[meno].extra = [];
+  verifica('rango: un giorno vuoto non da\' punti', quotaPiano(meno) === 0);
+  const prima = rangoAttuale().quota;
+  S.settings.pause = [{ dal: meno, al: meno }];
+  verifica('rango: un giorno in pausa esce dal conto', rangoAttuale().quota > prima, prima + ' → ' + rangoAttuale().quota);
+
+  stato({ log: log(3, () => reg(T)), settings: libero });
+  verifica('rango: con tre giorni non c\'e\' ancora', rangoAttuale().ok === false && rangoAttuale().mancano === 4);
+  stato({ log: log(10, () => reg(T)), settings: { ...libero, rango: { x: 10, y: 20, sedute: 3 } } });
+  verifica('rango: prima di cominciare non si perdono punti', rangoAttuale().giorni === 10);
+  const C = classificaSettimane();
+  verifica('rango: le settimane sono in ordine di punti, e una e\' quella in corso',
+    C.every((x, i) => !i || C[i - 1].punti >= x.punti) && C.filter(x => x.corso).length === 1);
+
+  // con il piano: i pasti spuntati, in proporzione
+  stato({});
+  const k = addDays(today(), -1), sl = slotsGiorno(k).filter(s => s.codice);
+  S.log[k] = { pasti: { [chiaveP(sl[0])]: true }, extra: [] };
+  verifica('rango: un pasto su cinque vale un quinto del giorno', vicino(quotaPiano(k), 1 / sl.length, 1e-9), quotaPiano(k));
+}
+
+/** Kg o percentuale, e i conti che nascono dalla composizione. */
+function casiComposizione() {
+  const k = today(), log = pesate(-0.4, 35, 74);
+  log[addDays(k, -30)].misure = { vita: 84, collo: 38 };
+  log[k].misure = { vita: 81, collo: 38 };
+  stato({ log });
+  const C = composition(), v = () => { const d = document.createElement('div'); viewCorpo(d); return d; };
+  const righe = d => [...d.querySelector('.comp-u').parentNode.querySelectorAll('.cmp-r')]
+    .map(r => [...r.children].map(x => x.textContent.trim()));
+  let R = righe(v());
+  verifica('corpo: in chili magra piu\' grassa fa il peso', R.length === 3 && R[0][1] === nf(C.lbm, 1) && R[2][1] === nf(C.peso, 1), R.join(' | '));
+  S.settings.compUnita = 'pct';
+  const d = v(); R = righe(d);
+  verifica('corpo: in percentuale le due righe fanno cento', R.length === 2 && R[0][1] === nf(100 - C.bf, 1) && R[1][1] === nf(C.bf, 1), R.join(' | '));
+  verifica('corpo: in percentuale il titolo tiene i chili', d.querySelector('.cmp-big').textContent.includes(nf(C.fm, 1) + 'kg'));
+
+  const a = pesoAlGrasso(80, 16, 15), b = pesoAlGrasso(80, 16, 15, .25);
+  verifica('calcoli: tenendo la magra, 80 kg al 20% diventano 75,3 al 15%', vicino(a.peso, 64 / .85, 1e-9), a.peso);
+  verifica('calcoli: perdendo anche magra si pesa meno, e il grasso torna al 15%',
+    b.peso < a.peso && vicino((16 - b.grasso) / b.peso, .15, 1e-9), b.peso);
+  stato({});
+  verifica('calcoli: senza composizione la carta non c\'e\'', cardCalcoli() === null || composition().lbm != null);
+}
+
+/**
+ * Il bilanciere dal video, con una palestra disegnata: un disco che gira, uno
+ * sfondo mezzo chiaro e mezzo scuro, e una traiettoria che si conosce. La
+ * salita va a velocita' costante, quindi la media attesa e' esatta.
+ */
+function casiBilanciere() {
+  const W = 270, H = 480, R = 32, cmPx = 45 / (2 * R), fps = 30;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  const foto = (x, y, giro, davanti) => {
+    g.fillStyle = '#b9b4aa'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#2c2f33'; g.fillRect(0, 0, W, 215);
+    for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#6d5a3c' : '#4b6b7a'; g.fillRect(i * 33, 40 + (i * 53) % 150, 18, 44); }
+    g.save(); g.translate(x, y); g.rotate(giro);
+    g.fillStyle = '#15161a'; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
+    g.strokeStyle = '#8d9298'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, R * .55, 0, 7); g.stroke();
+    g.fillStyle = '#d7d9dc'; g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill(); g.fillRect(-4, -R * .85, 8, 6);
+    g.restore();
+    if (davanti) { g.fillStyle = '#7b2d26'; g.fillRect(x - 60, 0, 130, H); }
+    return bilGrigi(g.getImageData(0, 0, W, H).data, W, H);
+  };
+  /* y dal basso in cm: fermo, poi per ogni rip giu' in 1 s e su alla velocita'
+     data. `copre` dice in quali secondi passa qualcuno davanti. */
+  const serie = (vel, copre = () => false) => {
+    const corsa = 50, tappe = [[0, 0], [.6, 0]];
+    for (const v of vel) {
+      let t = tappe[tappe.length - 1][0];
+      tappe.push([t += 1, -corsa], [t += .2, -corsa], [t += corsa / 100 / v, 0], [t += .4, 0]);
+    }
+    const fine = tappe[tappe.length - 1][0], P = [];
+    let tr = null, cerchio = null;
+    for (let i = 0; i / fps <= fine; i++) {
+      const t = i / fps; let j = 0;
+      while (j < tappe.length - 2 && tappe[j + 1][0] < t) j++;
+      const [a, b] = [tappe[j], tappe[j + 1]], h = a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]);
+      const f = foto(135 + h * .06 / cmPx, 190 - h / cmPx, t * .5, copre(t));
+      if (!tr) { cerchio = bilCerchio(f, 141, 184); tr = bilSegui(f, cerchio.x, cerchio.y, cerchio.r); }
+      P.push({ t, ...bilPasso(tr, f) });
+    }
+    return { cerchio, A: bilAnalizza(P, cmPx) };
+  };
+  const vel = [.6, .55, .5, .3], { cerchio, A } = serie(vel);
+  verifica('bilanciere: un tocco impreciso trova il disco', vicino(cerchio.x, 135, 2) && vicino(cerchio.y, 190, 2) && vicino(cerchio.r, R, 2), JSON.stringify(cerchio));
+  verifica('bilanciere: quattro ripetizioni sono quattro', A.reps.length === 4 && !A.perso, A.reps.length + ' / ' + A.perso);
+  verifica('bilanciere: la velocita\' di ognuna entro il 6%', A.reps.every((r, i) => vicino(r.v, vel[i], vel[i] * .06)), A.reps.map(r => nf(r.v, 3)).join(' '));
+  verifica('bilanciere: la corsa entro 1,5 cm', A.reps.every(r => vicino(r.rom, 50, 1.5)), A.reps.map(r => nf(r.rom, 1)).join(' '));
+  verifica('bilanciere: tre centimetri di scarto sono tre', A.reps.every(r => vicino(r.orz, 3, 1)), A.reps.map(r => nf(r.orz, 1)).join(' '));
+  const bar = bilRiassunto(A, 45);
+  verifica('bilanciere: l\'ultima e\' la meta\' piu\' lenta', vicino(bilCalo(bar).calo, .5, .05), bilCalo(bar).calo);
+  verifica('bilanciere: quello che si salva e\' piccolo', JSON.stringify(bar).length < 1000, JSON.stringify(bar).length);
+
+  // qualcuno passa davanti durante la seconda salita (2,5 - 3,7 s circa)
+  const B = serie(vel, t => t > 3.95 && t < 4.6).A;
+  verifica('bilanciere: coperto a meta\' serie, il conto torna e la velocita\' no',
+    B.reps.length === 4 && B.perso > .4 && B.reps[1].dubbia && !B.reps[3].dubbia,
+    B.reps.map(r => nf(r.v, 2) + (r.dubbia ? '?' : '')).join(' ') + ' perso ' + B.perso);
+
+  // sui soli punti: cose che non sono ripetizioni
+  const punti = q => q.flatMap(([t, h], i) => !i ? [] : Array.from({ length: Math.round((t - q[i - 1][0]) * fps) },
+    (_, n) => ({ ok: true, x: 0, t: q[i - 1][0] + n / fps, y: -(q[i - 1][1] + (h - q[i - 1][1]) * n / ((t - q[i - 1][0]) * fps)) })));
+  const C = bilAnalizza(punti([[0, 0], [1, 0], [1.4, 7], [2, 6], [3, -40], [4, 5], [5, -40], [6, 5], [7, 0], [8, 0]]), 1);
+  verifica('bilanciere: staccare dai ganci non e\' una ripetizione', C.reps.length === 2, C.reps.length);
+  const E = bilAnalizza(punti([[0, 0], [1, 80], [2, 40], [3, 75], [4, 40], [5, 75], [6, 40], [7, 75], [8, 0]]), 1);
+  verifica('bilanciere: prendere da terra il rematore non e\' una ripetizione', E.reps.length === 3 && E.scartate === 1, E.reps.length + '/' + E.scartate);
+  verifica('bilanciere: fermo non conta niente', bilAnalizza(punti([[0, 0], [9, 0]]), 1).reps.length === 0);
+
+  // la misura sta nella serie, e si ritrova
+  stato({ palestra: { sessioni: { [addDays(today(), -3)]: { nome: '', serie: [{ ex: 'squat', kg: 100, reps: 4, rir: 2, bar }] } } } });
+  verifica('bilanciere: ritrova la misura allo stesso carico', bilPrima('squat', 100)?.best === Math.max(...bar.v) && !bilPrima('squat', 80));
+  const d = document.createElement('div'); bilCorpoEsito(d, bar, 'squat', 100);
+  verifica('bilanciere: una riga per ripetizione e le due salite', d.querySelectorAll('.bil-r:not(.testa)').length === 4 && d.querySelectorAll('svg path').length === 2);
+  sheetBilanciere(); sheetSerie(addDays(today(), -3), 0); closeSheet();
+  stato({ palestra: {} }); sheetBilanciere(); closeSheet();
+}
+
+/** Il marchio: lo stesso tracciato su schermo, tela e carta. */
+async function casiLogo() {
+  for (const k of ['sagoma', 'mezzo', 'luce'])
+    verifica(`logo: "${k}" usa solo M, C e Z`, /^[MCZ\d\s-]+$/.test(LOGO[k]) && LOGO[k].startsWith('M') && LOGO[k].endsWith('Z'));
+  const sc = logoScritta('Dietà è'), solo = logoScritta('DIETA E');
+  verifica('logo: il nome si scrive in lettere sue, accenti e minuscole compresi',
+    sc.d === solo.d && /^[MLZ\d\s-]+$/.test(sc.d) && sc.w > 2000, sc.w);
+  verifica('logo: l\'alfabeto c\'è tutto', [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].every(c => logoScritta(c).d));
+  const cv = document.createElement('canvas'); cv.width = 400; cv.height = 300;
+  const g = cv.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 400, 300);
+  logoFirma(g, 400, 300);
+  const d = g.getImageData(0, 0, 400, 300).data;
+  let dx = 0, altrove = 0;
+  for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 128) > 12) {
+    const n = i / 4; (n % 400 > 280 && n / 400 > 250) ? dx++ : altrove++;
+  }
+  verifica('logo: la firma sta in basso a destra e da nessun\'altra parte', dx > 300 && !altrove, dx + ' / ' + altrove);
+  const foto = await new Promise(r => cv.toBlob(r, 'image/jpeg'));
+  const f = await logoFirmaFoto(foto);
+  verifica('logo: una foto firmata resta una foto', f.type === 'image/jpeg' && f.size > 0);
+
+  verifica('pdf: il trattino lungo è largo quanto il corpo', pdfLarghezza('\u2014', 10) === 10, pdfLarghezza('\u2014', 10));
+  stato({});
+  for (const [n, b] of [['piano', pdfPiano()], ['resoconto', pdfResoconto(revPeriodoAttivo())]]) {
+    const s = Array.from(b, c => String.fromCharCode(c)).join('');
+    const pag = (s.match(/\/Type \/Page /g) || []).length;
+    verifica(`logo: nel PDF "${n}" è su ogni pagina, disegnato una volta`,
+      pag > 0 && (s.match(/\/Lg Do/g) || []).length === pag && (s.match(/\/Subtype \/Form/g) || []).length === 1, pag);
+    const x = +s.match(/startxref\n(\d+)/)[1], riga = s.slice(x).split('\n');
+    const ok = riga.slice(3, 2 + +riga[1].split(' ')[1]).every((r, i) => s.startsWith(`${i + 1} 0 obj`, +r.slice(0, 10)));
+    verifica(`logo: nel PDF "${n}" gli indirizzi degli oggetti tornano`, s.startsWith('xref', x) && ok);
+    // fuori dal foglio A4 non si disegna niente (il logo ha una scala sua)
+    const fuori = s.replace(/\/Subtype \/Form[\s\S]*?endstream/, '').match(/-?[\d.]+ -?[\d.]+ [ml]\b/g)
+      .filter(t => { const [a, c] = t.split(' ').map(Number); return a < 0 || a > 596 || c < 0 || c > 843; });
+    verifica(`pdf: nel "${n}" senza misure nessuna linea esce dal foglio`, !fuori.length, fuori[0]);
+  }
+}
+
+/** Rango, cornici e badge in "Chi sei". */
+function casiProfilo() {
+  verifica('scala: sette gradi in ordine, dal fondo a zero',
+    RANGHI.length === 7 && RANGHI.at(-1).min === 0 && RANGHI.every((r, i) => r.d && (!i || RANGHI[i - 1].min > r.min)));
+  const C = Array.from({ length: 8 }, (_, g) => corniceSVG(g, 168));
+  verifica('cornici: una diversa per grado, senza numeri rotti', new Set(C).size === 8 && !/NaN|undefined/.test(C.join('') + corniceSVG(7, 44)));
+
+  // dieci giorni di fila, poi un buco: la fila di adesso si rompe, il badge no
+  const log = {};
+  for (let i = 15; i > 5; i--) log[addDays(today(), -i)] = { pasti: {}, extra: [{ nome: 'x', kcal: 2400, p: 130, c: 250, g: 70, fibre: 30 }], peso: 70 };
+  stato({ log });
+  const b = id => traguardi().find(t => t.id === id);
+  verifica('badge: la fila di sette giorni resta dopo un giorno saltato', streak() === 0 && filaMigliore() === 10 && b('fila-7').preso && !b('fila-30').preso);
+  verifica('badge: la prima volta non inventa la data', b('fila-7').quando === null);
+  S.palestra = { schede: [{ id: 'a', nome: 'A', esercizi: [] }] };
+  verifica('badge: preso oggi, ha la data di oggi', b('prima-scheda').quando === today());
+  S.palestra = {};
+  verifica('badge: cancellare la scheda non lo toglie', b('prima-scheda').preso);
+  verifica('badge: HYROX spento, niente badge della simulazione', !b('prima-sim'));
+
+  S.settings.nFoto = 1; S.settings.backup = today(); traguardi();
+  verifica('vetrina: si riempie da sola con i presi, al massimo tre', badgeVetrina().length === 3 && badgeVetrina().every(t => t.preso));
+  const prima = badgeVetrina().map(t => t.id), nuovo = traguardi().find(t => t.preso && !prima.includes(t.id)).id;
+  badgeMostra(nuovo, true);
+  verifica('vetrina: il quarto prende il posto del primo', badgeVetrina().map(t => t.id).join() === [...prima.slice(1), nuovo].join());
+  for (const t of badgeVetrina()) badgeMostra(t.id, false);
+  verifica('vetrina: svuotata resta vuota', badgeVetrina().length === 0);
+  const c = cardRiepilogo();
+  verifica('riepilogo: cornice, rango e tre posti', !!c.querySelector('.cor') && c.querySelectorAll('.rie-b > button').length === 3);
+  const v = document.createElement('div'); sezProfilo(v);
+  verifica('chi sei: c\'è il riepilogo e non più le foto dei progressi', !!v.querySelector('.rie') && !/Come ti vedi cambiare/.test(v.textContent));
+}
+
+/** Le schede archiviate: via dagli elenchi, non dallo storico. */
+function casiArchivio() {
+  const riga = { ex: catalogo()[0].id, serie: 3, reps: 8 }, ieri = addDays(today(), -1);
+  stato({ palestra: { schede: [{ id: 'a', nome: 'Spinta vecchia', esercizi: [riga] }, { id: 'b', nome: 'Tirata', esercizi: [riga] }],
+    sessioni: { [ieri]: { scheda: 'a', serie: [{ ex: riga.ex, kg: 60, reps: 8 }] } } } });
+  P(); seguiScheda('a', true); assegnaSettimana('a', [0, 2]);
+  archiviaScheda('a', true);
+  const foglio = () => document.querySelector('#sheet-body').textContent;
+  verifica('archivio: esce da programma e calendario', !segui('a') && !giorniScheda('a').length);
+  verifica('archivio: la scheda e le sue sedute ci sono ancora', scheda('a') && seduteScheda('a').length === 1);
+  sheetSeduta(today());
+  verifica('archivio: non si propone quando registri', !foglio().includes('Spinta vecchia') && foglio().includes('Tirata'));
+  sheetSchede();
+  verifica('archivio: nell\'elenco resta solo la voce Archiviate', !foglio().includes('Spinta vecchia') && foglio().includes('Archiviate'));
+  sheetScheda('a');
+  [...document.querySelectorAll('#sheet-body button')].find(b => b.textContent === 'Salva la scheda').click();
+  verifica('archivio: correggerla non la ripristina', scheda('a').archiviata === true);
+  sheetArchivio();
+  document.querySelector('#sheet-body .arch-r .btn').click();
+  verifica('archivio: si ripristina con un tocco', schedeVive().length === 2 && !schedeArchiviate().length);
+  closeSheet();
+}
+
 /* ------------------------------------------------------------------ via */
 (async () => {
   const out = document.getElementById('esito');
   try {
     await caricaApp();
-    for (const f of [casiMese, casiPrevisione, casiAttivita, casiMisure, casiDiario, casiScarico, casiCalendario, casiSpunti, casiPrevisioni, casiTarget, casiGeneraSettimana, casiLeve, casiAllinea, casiVuoto]) {
+    for (const f of [casiMese, casiPrevisione, casiAttivita, casiMisure, casiDiario, casiScarico, casiCalendario, casiSpunti, casiPrevisioni, casiTarget, casiGeneraSettimana, casiLeve, casiAllinea, casiMicro, casiRango, casiComposizione, casiBilanciere, casiLogo, casiProfilo, casiArchivio, casiVuoto]) {
       try { await f(); } catch (e) { verifica(f.name + ' non deve lanciare', false, e.message); }
     }
   } catch (e) {

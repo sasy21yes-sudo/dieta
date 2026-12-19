@@ -885,6 +885,21 @@ function sheetGuidata(k, schedaId) {
     chip.append(b);
   }
   w.append(chip);
+
+  /* Col bilanciere le ripetizioni le puo' contare il telefono. Riempie il
+     campo e tiene la misura da parte: la serie la si conferma comunque. */
+  let misura = null;
+  if (typeof bilAdatto === 'function' && bilAdatto(ex)) {
+    const bv = bilBottone('Contale dal video',
+      () => ({ ex: exId, kg: parseNum($('#gd-kg').value) }),
+      m => {
+        segna(m.reps); misura = m.bar;
+        const C = bilCalo(m.bar);
+        bv.querySelector('span').textContent = C
+          ? `Misurata: ${nf(C.best, 2)} m/s la piu\u0300 rapida` : 'Misurata dal video';
+      });
+    w.append(bv);
+  }
   w.append(el('div', 'hint',
     'Quante ne hai fatte davvero, non quante ne chiedeva la scheda: e\' da '
     + 'quel numero che escono il massimale stimato e la progressione.'));
@@ -964,6 +979,7 @@ function sheetGuidata(k, schedaId) {
       if (kg != null && rr > 0) dr.push({ kg, reps: rr });
     }
     if (dr.length) rec.drop = dr;
+    if (misura) rec.bar = misura;
     s.serie.push(rec);
     /* **Si avanza, non si riscrive.** Qui c'era `s.guida = { scheda, i }`, che
        buttava via tutto il resto dello stato della guida: la sostituzione

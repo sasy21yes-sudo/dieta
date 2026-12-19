@@ -47,12 +47,15 @@ viz.css      tavolozza dei grafici + componenti
 app.js       stato, router, viste principali, motori. Caricato PER ULTIMO
 mese.js      il giudizio sul mese, gli anelli della settimana
 spunti.js    "Oggi, per il tuo obiettivo": cosa fare oggi, con un tocco
+logo.js      testa in tre strati, alfabeto del nome, firma su cio' che esce
 anim.js      animazioni (prima di charts.js)    icone.js  icone ricopiate dentro
 charts.js    grafici SVG + Andamento            revisione.js  revisione per periodo
 obiettivo.js obiettivo e fisico di riferimento  target.js     target ricalibrato
 previsioni.js proiezioni a 28 giorni            leve.js       leve dei macro nel piano
 giorno.js    strati del diario per giorno       piano.js      profili + editor del piano
 palestra.js  registro, mappa, forma-fatica      seduta.js     seduta guidata, resoconto
+bilanciere.js video del bilanciere: segue il disco, conta le ripetizioni,
+             velocita' e traiettoria (motore + schermata)
 carico.js    scarico e acciacchi                cardio.js     cardio, sport, GPS
 peso.js      pesate anomale, ciclo              spesa.js      spesa e dispensa
 prodotti.js  prodotti, codici a barre, OFF      foto.js / camera.js  foto e fotocamera
@@ -60,8 +63,12 @@ allinea.js   riallineare uno scatto: sposta, scala, ruota, specchia
 scambio.js   import/export di pezzi di piano    copie.js      copie del backup in IndexedDB
 pdf.js       generatore PDF a mano              statistiche.js conti del resoconto
 ai.js        compone e valida le domande all'AI assistente.js la nuvoletta
+micro.js     micronutrienti: conto, copertura, etichette (data/micro.json)
+profilo.js   chi sei: foto nella cornice del rango, scala, badge
+rango.js     punti, rango e classifica delle proprie settimane
+calcoli.js   i conti che nascono dalla composizione, in Corpo
 sfide.js / timer.js / salute.js / cerca.js / confronto.js
-data/        dieta.json (dominio), palestra.json, sfide.json, corpo.json, fisici.json
+data/        dieta.json (dominio), palestra.json, sfide.json, corpo.json, fisici.json, micro.json
 test.html / test.js   controlli fissi
 ```
 
@@ -121,6 +128,13 @@ test.html / test.js   controlli fissi
   la carta mostra (ritmo misurato o introito reale), non quella del piano; il
   suo grafico e' `chartErrori()`, divergente attorno allo zero — `chartBars`
   parte da zero e non regge valori negativi.
+- **Il video del bilanciere** (`bilanciere.js`): segue il **disco** toccato
+  dall'utente, non il corpo, quindi non giudica mai tecnica ne' profondita'. La
+  scala viene dal diametro del disco (`S.settings.discoCm`, 45). Il tempo e'
+  quello del fotogramma (`mediaTime`/`captureTime`), mai l'orologio del codice.
+  Un vuoto oltre 0,3 s rende la ripetizione `dubbia`: si conta, ma senza
+  velocita'. Il calo di velocita' non si traduce in RIR. Si salva solo il
+  riassunto, dentro la serie (`serie.bar`); il video mai.
 - **Il peso** si legge sulla tendenza (`trendW`, pesate anomale escluse con
   mediana e MAD), mai sulla pesata del giorno. Il dispendio è un filtro di
   Kalman sul bilancio introito/peso.
@@ -152,6 +166,9 @@ test.html / test.js   controlli fissi
   evidenza); finestra `settimanaGym()` (arriva a oggi), non `windowDays()`.
   Stripping: `serieEquivalenti()`/`tonnellaggioSerie()`/`ripetizioniSerie()`,
   mai ricopiare il conto. Scarico: **tre segnali indipendenti, ne servono due**.
+- **Schede archiviate** (`archiviata`): chi fa scegliere una scheda legge
+  `schedeVive()`; `schede()` e `scheda(id)` le trovano ancora, perche' lo
+  storico ne ha bisogno. Archiviare toglie anche da programma e calendario.
 - `allenatoIl(k)` è l'unica regola per "mi sono allenato"; `cardioDi()` è
   l'unico registro di cardio e sport.
 - Le costanti di letteratura (Banister, OMS, pavimento dei grassi 0,6 g/kg,
@@ -162,6 +179,31 @@ test.html / test.js   controlli fissi
   si calcola. Un cambio di composizione esiste solo con una misura **nuova**.
 - Medie: arrivano a oggi nei grafici; i periodi "chiusi" (revisione, analisi)
   si fermano a ieri; nel mese gli ingressi si fermano a ieri, il peso no.
+- **Micronutrienti** (`microPeriodo()`): accanto a ogni somma viaggia la quota
+  di calorie di cui il dato esiste. "Sotto" si dice solo se la copertura e'
+  almeno l'80% e il buco non basterebbe a colmarlo; altrimenti "dati
+  parziali". Gli integratori **non si sommano** al cibo: si dice quante volte
+  li hai presi. Un alimento trova la tabella solo per nome equivalente
+  (`microChiave()`), mai perche' un nome contiene l'altro ("latte di cocco"
+  non e' latte); il resto lo collega l'utente (`S.piano.micro`). B12 dei
+  prodotti vegetali e selenio dei cereali restano fuori dalla tabella di
+  proposito (valori americani). Stare sotto il riferimento non e' una carenza.
+- **Il rango** (`rangoAttuale()`): punti presi su punti possibili negli ultimi
+  28 giorni chiusi, non un totale che sale e basta. Un giorno di piano vale
+  `x`, un allenamento `y` (`S.settings.rango`). Non deve mai premiare il
+  mangiare meno, l'allenarsi oltre le sedute della settimana o il non
+  fermarsi quando si e' malati: il giorno pieno e' quello vicino al target, il
+  tetto e' per settimana, i giorni in pausa escono dal conto.
+- **La scala** e' degli atleti greci (Efebo, Palestrita, Atleta, Pentatleta,
+  Pancraziaste, Olimpionico, Eroe); il gladiatore e' romano e non c'e'. La
+  cornice (`corniceSVG()`) segue il rango di adesso e quindi puo' scendere; i
+  **badge** (i traguardi di `sfide.json`) **non si perdono**: la data sta in
+  `S.badge.presi`, i tre in mostra in `S.badge.vetrina`. Terracotta, bronzo,
+  marmo e oro (`--mat-*`) si usano solo li'.
+- La foto del profilo sta in IndexedDB (`tipo: 'profilo'`, una per profilo):
+  chi conta gli scatti usa `fotoProgressi()`, mai `fotoTutte()`.
+- `bmrMagra()` (Katch-McArdle) si mostra e basta: target e pavimento partono
+  sempre da `bmrDi()`.
 - Periodo di Andamento scritto solo da `periodoAndamento()`.
 
 ## Interfaccia
@@ -216,12 +258,13 @@ c'e' gia' due dita sotto si toglie.
   maiuscola (`capIniziale()`).
 - Oggi: il conto del giorno subito sotto il giorno, poi gli avvisi e gli
   spunti; la sfida in fondo. Andamento ha tre viste: Il mese (con sotto "Da
-  tenere d'occhio" e la costanza), Grafici, Revisione. La Sintesi non c'e'
+  tenere d'occhio", i micronutrienti e la costanza col rango), Grafici, Revisione. La Sintesi non c'e'
   piu', e `#/analisi` porta al mese.
 - Prima di dare un nome a una classe cercalo: `.cal` era della costanza,
   `.sp-` e' della spesa (gli spunti usano `spu-`).
-- **Una sola unità per tabella.** Composizione in kg (la % una volta, come
-  titolo); misure con "Mese" e "Al rif." e la freccia del verso.
+- **Una sola unità per tabella.** Composizione in kg o in percentuale, a
+  scelta (`S.settings.compUnita`): vale per tutta la carta, e il titolo dice
+  la grassa nell'altra unità; misure con "Mese" e "Al rif." e la freccia del verso.
 - Colori: verde = in linea, **ambra = fuori target**, oro = allenamento extra,
   grigio = nessun dato (mai "sotto target"), viola = l'assistente AI. Nuove
   tinte passano dal validatore della skill dataviz.
@@ -236,6 +279,16 @@ c'e' gia' due dita sotto si toglie.
   ha bisogno del reset di stile. Campi ora: `type="time"` con `oraValida()`.
 - Un filtro che scrive non passa da `route()` (chiude la tastiera). Lo scroll
   non si tocca mentre l'utente scrive.
+- **Il logo e la firma** (`logo.js`): logo e nome (`LOGO_NOME`) in basso a
+  destra su ogni schermata con la fotocamera (`logoMarchio()`), su ogni
+  immagine o video che esce (`logoFirma()`, `logoFirmaFoto()`) e su ogni pagina
+  di PDF (`doc.firma`, la mette gia' `doc.chiudi`). **Mai dentro le foto
+  salvate**: si riallineano e si confrontano, e la firma ruoterebbe con loro.
+  Sul chiaro va nella tessera scura (`tessera: true`). I tracciati usano solo
+  `M C Z` (le lettere `M L Z`), perche' li legge anche il PDF. Testa e lettere
+  nascono in `docs/logo/`: si cambiano li' e si rifanno con `py fai.py`, mai a
+  mano in `logo.js`. Le lettere del marchio
+  (`logoScritta()`) servono **solo al nome**: il resto dell'app e' `--sans`.
 - Icone ricopiate da Feather/Lucide/Tabler (stessa griglia 24×24), mai da CDN.
 - Toccare una riga la **apre**, non la cancella. L'editor di una riga torna al
   foglio da cui si è arrivati.

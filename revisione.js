@@ -528,14 +528,12 @@ function viewRevisione(v) {
     if (presi.length) {
       const ct = el('div', 'cw');
       ct.style.position = 'relative';   // i coriandoli sono in overlay assoluto
-      ct.append(el('h3', null, 'Traguardi raggiunti'));
+      ct.append(el('h3', null, 'I tuoi badge'));
       ct.append(el('div', 'sub', `${presi.length} in tutto. Non si perdono piu'.`));
-      const gr = el('div', 'trofei');
-      for (const t of presi.slice(-6)) {
-        const b = el('div', 'trofeo on');
-        b.innerHTML = `<span class="ic">★</span><span class="nm">${esc(t.n)}</span>`;
-        gr.append(b);
-      }
+      const gr = el('div', 'bd-g');
+      // gli ultimi presi; quelli senza data vengono prima, nell'ordine del file
+      const ult = presi.slice().sort((a, b) => String(a.quando || '').localeCompare(String(b.quando || ''))).slice(-6);
+      for (const t of ult) gr.append(badgeBottone(t, 54, () => sheetBadgeUno(t.id)));
       ct.append(gr);
       v.append(ct);
       osserva(gr, () => { entrata([...gr.children], { passo: 70 }); coriandoli(ct); });
@@ -1257,9 +1255,9 @@ function pdfResoconto(per) {
   doc.chiudi((d, i, n) => {
     const y = d.H - 26;
     d.linea(X, y, X + W, y, { col: RES_C.rule, w: .4 });
-    d.testo(`Dieta · generato il ${today()}`, X, y + 10,
+    d.testo(`Generato il ${today()}`, X, y + 10,
       { size: 7.5, col: RES_C.ink3 });
-    d.testo(`${i} / ${n}`, X + W, y + 10, { size: 7.5, col: RES_C.ink3, align: 'right' });
+    d.testo(`${i} / ${n}`, X + W / 2, y + 10, { size: 7.5, col: RES_C.ink3, align: 'center' });
   });
 
   return doc.bytes();
@@ -1540,7 +1538,11 @@ function pdfGraficoMisure(doc, x, y, w, k) {
  * per cui questo resta un piano a due assi mentre gli altri due no.
  */
 function pdfGraficoComposizione(doc, x, y, w, h, k, serie) {
-  const C = composition(k);
+  /* `composition()` risponde anche quando la stima non c'e', coi campi vuoti:
+     un punto a zero finisce fuori dal foglio, e la linea verso il riferimento
+     lo attraversa tutto. Senza misura si disegna solo il riferimento. */
+  const misura = composition(k);
+  const C = misura?.fm > 0 && misura?.lbm > 0 ? misura : null;
   const TF = D.target_fisico || null;
   const tgt = TF ? { fm: TF.peso_kg * TF.bf_pct / 100, lbm: TF.massa_magra_kg } : null;
   const fms = [C?.fm, tgt?.fm, ...serie.map(s => s.fm)].filter(v => v > 0);
@@ -1582,17 +1584,17 @@ function pdfGraficoComposizione(doc, x, y, w, h, k, serie) {
       { size: 6.5, col: RES_C.ink3, align: 'center' });
 
   if (tgt) {
-    doc.linea(PX(C.fm), PY(C.lbm), PX(tgt.fm), PY(tgt.lbm),
+    if (C) doc.linea(PX(C.fm), PY(C.lbm), PX(tgt.fm), PY(tgt.lbm),
       { col: RES_C.pine, w: .9, tratto: '2 2' });
     doc.cerchio(PX(tgt.fm), PY(tgt.lbm), 4, { fill: RES_C.carta, stroke: RES_C.pine, w: 1.3 });
   }
-  pdfPunto(doc, PX(C.fm), PY(C.lbm), RES_C.ink, 3.4);
+  if (C) pdfPunto(doc, PX(C.fm), PY(C.lbm), RES_C.ink, 3.4);
 
   /* Le etichette da parti opposte, e quale sia "opposta" lo decide la
      posizione dei due punti: fisse si sovrappongono ogni volta che l'anello
      finisce sotto il pallino, cioe' nel caso normale di chi sta scendendo. */
-  const giu = tgt ? PY(tgt.lbm) > PY(C.lbm) : false;
-  doc.testo('adesso', PX(C.fm), PY(C.lbm) + (giu ? -8 : 13),
+  const giu = tgt && C ? PY(tgt.lbm) > PY(C.lbm) : false;
+  if (C) doc.testo('adesso', PX(C.fm), PY(C.lbm) + (giu ? -8 : 13),
     { size: 7.5, bold: true, col: RES_C.ink, align: 'center' });
   if (tgt) doc.testo('riferimento', PX(tgt.fm), PY(tgt.lbm) + (giu ? 13 : -8),
     { size: 7.5, col: RES_C.pine, align: 'center' });

@@ -869,7 +869,9 @@ function vistaMese(v) {
   v.append(cardMese());
   const occ = typeof cardDaTenereDOcchio === 'function' ? cardDaTenereDOcchio() : null;
   if (occ) v.append(occ);
-  if (typeof cardCostanza === 'function') v.append(cardCostanza(today(), 28));
+  const mic = typeof cardMicro === 'function' ? cardMicro() : null;
+  if (mic) v.append(mic);
+  if (typeof cardRango === 'function') v.append(cardRango());
 }
 
 function viewAndamento(v) {
@@ -1323,8 +1325,6 @@ function viewDati(v) {
   }
   ci.append(tb);
   v.append(ci);
-
-  if (typeof cardTraguardi === 'function') { const tg = cardTraguardi(); if (tg) v.append(tg); }
 
   v.append(el('div', 'card flat',
     `<div class="eyebrow">Come leggerli</div>

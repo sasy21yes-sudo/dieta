@@ -111,6 +111,9 @@ foto.js         foto dei progressi (IndexedDB) + guide di inquadratura +
                 timelapse + confronto a cursore
 camera.js       la fotocamera a schermo intero: una schermata, due mestieri
                 (i progressi col timer, il piatto con la cornice)
+bilanciere.js   il video del bilanciere: il motore e la sua schermata
+profilo.js      chi sei: foto, cornice del rango, scala degli atleti, badge
+logo.js         il logo in tre strati, e la firma su anteprime, immagini e PDF
 allinea.js      riallineare uno scatto: sposta, scala, ruota, specchia
 sw.js           cache offline; rete-prima su tutto, cache come riserva
 manifest.json   PWA
@@ -6696,3 +6699,168 @@ meno"), con un bottone. La proposta e' una sola, quella dell'obiettivo; i
 campi stanno in un foglio; il fisico di riferimento e' passato in "Chi sei";
 la carta ricalibrata e il secondo elenco di ritmi sono stati tolti, e di
 `target.js` resta la rampa delle fibre.
+
+
+## Dicembre 2026 — micronutrienti, rango, e l'unita' della composizione
+
+### Chili o percentuale, a scelta
+
+La tabella era stata ridotta ai soli chili perche' mischiava le due unita' sotto
+le stesse colonne. La richiesta di vedere anche la percentuale non riapre quel
+difetto: l'unita' si sceglie per **tutta la carta** — barre, tabella, frase — e
+il titolo dice la grassa nell'altra, cosi' nessuno dei due numeri sparisce. In
+percentuale la riga del peso non c'e' (sarebbe sempre cento) e la frase avverte
+che la quota di magra puo' salire senza aver messo un grammo di muscolo.
+
+### I conti che mancavano
+
+"Dalla composizione" (`calcoli.js`): FFMI, consumo da fermo dalla massa magra,
+proteine mangiate per kg di magra, di cosa era fatto il peso cambiato, e il
+cursore "quanto peseresti con meno grasso". Il cursore si ferma al 10% per gli
+uomini e al 18% per le donne, e il tempo e' un intervallo che si tace se il
+ritmo non e' distinguibile da zero.
+
+### Il rango
+
+Chiesto come "x punti per la costanza del piano, y per gli allenamenti". Un
+totale puo' solo salire e dopo sei mesi non dice piu' niente, quindi il rango e'
+la quota di punti presi negli ultimi 28 giorni. La classifica e' fra le proprie
+settimane, perche' senza server non c'e' nessun altro. La carta ha preso il
+posto di quella con i quattro anelli: diceva la stessa cosa — quanto sei
+continuo, sul cibo e sugli allenamenti — con un secondo punteggio.
+`costanze()` resta, la usa la Revisione.
+
+### I micronutrienti
+
+Dieci nutrienti, 176 alimenti. I valori sono della tabella USDA SR Legacy
+(pubblico dominio), i riferimenti e i massimi di EFSA, letti dai documenti.
+Quattro scelte che sembrano strane e sono volute:
+
+- **la B12 dei prodotti vegetali e' a zero**: burger e hot dog vegetali
+  americani ne dichiarano 2 µg perche' e' aggiunta, e a chi mangia vegano l'app
+  avrebbe detto che e' coperto. Conta solo se e' scritta dall'etichetta;
+- **il selenio dei cereali manca**: il grano nordamericano ne ha diverse volte
+  quello europeo. Meglio un buco dichiarato che un numero rassicurante;
+- **il pane e' farina non arricchita** riportata all'impasto: il pane americano
+  ha ferro e acido folico aggiunti per legge;
+- **gli integratori non si sommano**: 2000 µg di B12 a settimana non sono 286 al
+  giorno, perche' se ne assorbe una parte minima.
+
+Il fuori piano salva nome e macro, non l'alimento: `microExtra()` lo rilegge dal
+nome ("tofu 150 g"), dalla ricetta o dagli ingredienti del piatto fotografato.
+
+### Il video del bilanciere
+
+`bilanciere.js`: si riprende la serie di lato, dal vivo o da un video gia'
+girato, si tocca il disco e l'app lo segue. Ne escono ripetizioni, corsa,
+velocita' media di ogni salita e traiettoria.
+
+**Perche' il disco e non il corpo.** Riconoscere le articolazioni vuol dire un
+modello da parecchi megabyte e una libreria; l'app non ha dipendenze. Il disco
+invece e' tondo, grosso, rigido, e largo 45 cm ovunque: e' insieme la cosa da
+seguire e il righello. Il prezzo e' che non si giudica la tecnica, e la UI lo dice.
+
+Provato su tre filmati con licenza libera (Wikimedia Commons), non solo su
+dischi disegnati, ed e' li' che sono usciti i difetti:
+
+- **la somiglianza da sola perdeva il disco** quando dietro di lui lo sfondo
+  passava da chiaro a scuro: il contorno c'e' ancora ma col segno rovesciato.
+  Adesso conta al 60%, e il 40% e' quanto il cerchio sta su un bordo, in valore
+  assoluto. Su quel filmato la corsa e' passata da 16 e 26 cm a 39 e 39;
+- **il cerchio proposto era troppo largo** su un disco inclinato: due salti
+  fortissimi (una gamba, il pavimento) battevano sulla media il bordo vero.
+  `bilTondo()` pesa anche quanta parte del giro poggia su un bordo. Poi il
+  contrario: un anello chiaro stampato sul disco vinceva sul bordo nero. Fra
+  cerchi con lo stesso centro vince il piu' grande. Con tocchi fuori centro fino
+  a un quarto del raggio la proposta e' giusta 64 volte su 72; il resto si
+  corregge col cursore, ed e' il motivo per cui prima di partire si chiede "il
+  cerchio sta sul bordo?";
+- **due modelli**, quello toccato e quello che si aggiorna: i dischi girano, ma
+  solo il secondo scivolerebbe via un pixel alla volta.
+
+Scelte che sembrano strane e sono volute:
+
+- dal vivo si registra **anche** il video: se il disco si perde a meta', si
+  ritocca sul girato invece di rifare la serie;
+- una salita coperta per piu' di 0,3 secondi si conta ma resta senza velocita';
+- la prima salita, se e' molto piu' lunga delle altre, non conta: e' prendere da
+  terra il bilanciere del rematore;
+- il calo di velocita' **non diventa un RIR**: in letteratura il legame cambia
+  da persona a persona e da esercizio a esercizio;
+- del video resta solo `serie.bar`, meno di un kilobyte con due sole traiettorie
+  (la piu' rapida e l'ultima): `localStorage` e' piccolo.
+
+In Chrome headless **in tempo reale** (via CDP, senza `--virtual-time-budget`) il
+flusso finto della fotocamera arriva, con `--use-file-for-fake-video-capture` e
+un `.y4m`: e' il modo di provare questa schermata senza telefono. Su un iPhone
+vero non e' ancora stata provata.
+
+### Il logo, e la firma in basso a destra
+
+Prima c'e' stato il David di Michelangelo, vettorizzato da una fotografia, poi
+una testa disegnata da zero in codice. Quella di adesso e' un'illustrazione
+**scelta dall'utente fra due**: il busto di tre quarti con lo sguardo in alto, e
+non quello frontale, perche' ha la mezz'ombra e l'altro solo bianco e nero.
+
+- **La testa** (`docs/logo/vettori.py`) parte da `busto.png`. Il fondo si trova
+  dal bordo, ma stringendolo prima: dal contorno dei ricci, dove si assottiglia,
+  il bianco di fuori entrava e si mangiava tre ciocche.
+- **Le lettere** (`lettere.py`) sono un alfabeto intero, non cinque lettere:
+  cambiare `LOGO_NOME` deve bastare. Pesanti e tagliate in diagonale come un
+  marchio sportivo, scalpellate a tratti dritti come un'iscrizione, con la A
+  dalla barra spezzata. Nell'app sono tracciati, non un font caricato: su una
+  tela un font non ancora arrivato esce in Arial senza dirlo, e il PDF non lo
+  avrebbe. `DietaMarmo.ttf` e' lo stesso alfabeto per usarlo altrove.
+- **L'icona e' stretta sul volto**, col collo che esce dal bordo (`LOGO_ICONA`):
+  a busto intero, in piccolo, il volto non si leggeva.
+
+- **Le foto salvate restano pulite.** Uno scatto si riallinea, si ruota, si
+  sovrappone a un altro e va all'AI: una firma dentro i pixel ruoterebbe con
+  lui. Sta sull'anteprima, e si disegna quando la foto esce dall'app.
+- **Sul bianco ci vuole la tessera scura.** La luce del marmo e la carta sono lo
+  stesso colore: senza, del viso restavano i capelli.
+- **Nel PDF il logo e' scritto una volta sola** (un XObject), e ogni pagina lo
+  richiama. La firma la mette `doc.chiudi`, quindi un PDF nuovo ce l'ha da solo.
+- **Il video del bilanciere esce con scia, conto e firma.** Si rimanda il
+  filmato su una tela inseguendo di nuovo il disco, e `MediaRecorder` scrive
+  quello che si vede: dura quanto la serie. I tocchi sono due, prepara e
+  condividi, perche' iOS apre il foglio di condivisione solo subito dopo un tocco.
+
+Guardando i PDF e le cartoline sono usciti tre difetti che c'erano gia':
+
+- la cartolina leggeva `--ink` e `--paper` dal CSS, che col telefono al buio si
+  scambiano: data ed etichette uscivano bianche su bianco. Ora ha tinte sue;
+- nel resoconto, senza una misura di composizione, la linea verso il riferimento
+  partiva da un punto fuori foglio e attraversava la pagina;
+- il trattino lungo si misurava come quello corto e usciva dal margine destro.
+
+### Gli atleti greci, la cornice e i badge
+
+La scala era Bronzo, Argento, Oro, Platino, Diamante: quella di qualunque gioco.
+Ora e' quella degli atleti greci, sette gradi ognuno con una riga che dice chi
+era. Il gladiatore, che era l'esempio della richiesta, e' romano: il suo posto,
+il combattente, e' del pancraziaste.
+
+In "Chi sei" la carta con le tre foto dei progressi e' diventata il riepilogo:
+foto del profilo nella cornice, rango, tre numeri, tre badge. Le foto dei
+progressi hanno gia' la loro voce nel menu.
+
+- **La cornice** si arricchisce col grado: anello, perle, greca, cinque borchie
+  (le cinque prove), punte, corona d'ulivo, corona coi raggi. Sotto i 72 px la
+  greca diventa rumore e resta una fascia piena.
+- **I badge** sono i traguardi di prima, tolti dai Grafici. L'app prometteva che
+  "non si possono perdere", ma quello dei giorni di fila leggeva la fila di
+  *adesso*: saltato un giorno, spariva. Ora conta la fila piu' lunga di sempre, e
+  ogni badge preso si scrive con la sua data. Quelli presi prima di questa
+  versione non hanno data: l'app non sa quando, e non lo inventa.
+- **La foto** passa dalla schermata di riallineamento, con la cornice quadrata e
+  il cerchio sopra: ritagliare al centro taglia quasi sempre la testa.
+
+### Le schede si archiviano
+
+Per fare pulizia c'era solo "Elimina", e una scheda eliminata lascia le sedute
+senza nome e senza confronto. Archiviata, sparisce da dove si sceglie — registra,
+elenco, conteggio in Gym — e resta dove si legge. Esce anche dal programma:
+seguire una scheda che non si vede vorrebbe dire trovarsela in calendario senza
+sapere da dove viene. Ripristinarla non la rimette nei suoi giorni, che nel
+frattempo possono essere di un'altra.

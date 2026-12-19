@@ -159,7 +159,7 @@ function camApri(o = {}) {
   aiuto.innerHTML = o.aiuto || (piatto
     ? '<b>Inquadra bene il piatto</b><span>dall’alto, tutto dentro la cornice</span>'
     : '<b>Mettiti in posa</b><span>appoggia il telefono e torna al tuo posto</span>');
-  v.append(aiuto);
+  v.append(aiuto, logoMarchio());
 
   const err = c.err = el('div', 'camf-err'); err.hidden = true;
   v.append(err);

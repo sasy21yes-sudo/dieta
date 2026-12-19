@@ -612,6 +612,7 @@ function iconaGym(id) {
     esercizi: 'M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10',
     carico: 'M12 20a8 8 0 1 1 0-16 8 8 0 0 1 0 16M12 12l4-3',
     storico: 'M12 7v5l3.2 2M21 12a9 9 0 1 1-9-9',
+    video: 'M22 7.5 16 12l6 4.5zM4 5.5h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z',
     monitor: 'M4 20h16M6 20v-6M11 20V8M16 20v-9M21 20V5',
     hyrox: 'M6 4v16M18 4v16M6 12h12M3 8h3M18 8h3M3 16h3M18 16h3'
   };
@@ -1244,13 +1245,20 @@ function viewPalestra(v) {
   }
 
   g.append(riquadroGym('schede', 'Schede',
-    schede().length ? schede().length + (schede().length === 1 ? ' scheda' : ' schede')
-                    : 'nessuna, per ora',
+    schedeVive().length ? schedeVive().length + (schedeVive().length === 1 ? ' scheda' : ' schede')
+      : schedeArchiviate().length ? 'tutte archiviate' : 'nessuna, per ora',
     () => sheetSchede()));
 
   g.append(riquadroGym('esercizi', 'Esercizi',
     `${catalogo().length} in catalogo · ${P().esercizi.length} tuoi`,
     () => { gymTab = 'esercizi'; route(); }));
+
+  const mis = typeof bilMisurate === 'function' ? bilMisurate()[0] : null;
+  const misC = mis && bilCalo(mis.s.bar);
+  g.append(riquadroGym('video', 'Video del bilanciere',
+    misC ? `${esc(esercizio(mis.s.ex)?.nome || '')} ${nf(misC.best, 2)} m/s`
+         : 'ripetizioni, velocita\u0300 e traiettoria',
+    () => sheetBilanciere()));
 
   const sc2 = typeof scaricoConsigliato === 'function' ? scaricoConsigliato(k) : { dati: false };
   g.append(riquadroGym('carico', 'Carico e acciacchi',
@@ -1730,6 +1738,25 @@ function ultimoUso(exId, escludi) {
 function schede() { P().schede ||= []; return P().schede; }
 function scheda(id) { return schede().find(s => s.id === id) || null; }
 
+/* Una scheda archiviata esiste ancora: `scheda(id)` la trova, e le sedute fatte
+   con lei tengono nome e colore. Sparisce da dove si **sceglie**, quindi gli
+   elenchi leggono `schedeVive()` e non `schede()`. */
+const schedeVive = () => schede().filter(s => !s.archiviata);
+const schedeArchiviate = () => schede().filter(s => s.archiviata);
+
+/** Archiviare toglie anche dal programma: non si segue una scheda che non si
+    vede. Ripristinandola torna fra le schede, non in calendario. */
+function archiviaScheda(id, si) {
+  const sc = scheda(id);
+  if (!sc) return;
+  if (si) {
+    sc.archiviata = true;
+    seguiScheda(id, false);
+    assegnaSettimana(id, []);
+  } else delete sc.archiviata;
+  save();
+}
+
 /* ==================================================== la scheda che stai seguendo
  *
  * Una scheda non e' un elenco di esercizi: e' un esperimento con una durata.
@@ -2105,7 +2132,7 @@ function sheetSceltaModo(k) {
         + 'anche l\'esercizio, se e\' stato scelto quello sbagliato.'));
   }
 
-  const list = schede();
+  const list = schedeVive();
   if (list.length) {
     w.append(el('p', 'muted', 'Con una scheda gli esercizi e il numero di serie sono gia\' fissati: tu aggiorni solo carico e ripetizioni.'));
     // lo stato dei muscoli si calcola una volta per tutte le schede: e' lo
@@ -2140,6 +2167,8 @@ function sheetSceltaModo(k) {
       w.append(el('p', 'note',
         'Fra qualche seduta qui comparira\' anche se i gruppi di ogni scheda '
         + 'sono riposati o no: serve un po\' di storico per dirlo.'));
+  } else if (schedeArchiviate().length) {
+    w.append(el('p', 'muted', 'Le tue schede sono tutte archiviate: da "Gestisci le schede" ne rimetti una.'));
   } else {
     w.append(el('div', 'card flat',
       `<div class="eyebrow">Non hai ancora schede</div>
@@ -2540,6 +2569,21 @@ function sheetSerie(k, i, onChiudi) {
     w.append(cd);
   }
 
+  /* Il video si puo' analizzare anche dopo, a casa: la misura si attacca alla
+     serie gia' scritta invece di farne una seconda. */
+  if (x.bar) {
+    const v = el('button', 'btn wide bil-b');
+    v.append(icona('video', { size: 18 }), el('span', null, 'Velocita\u0300 e traiettoria'));
+    v.onclick = () => sheetBilSerie(k, i, () => sheetSerie(k, i, onChiudi));
+    w.append(v);
+  } else if (typeof bilAdatto === 'function' && bilAdatto(esercizio(x.ex))) {
+    w.append(bilBottone('Misura dal video', () => ({ ex: b.ex, kg: parseNum($('#se-kg').value) }),
+      m => {
+        b.bar = m.bar; $('#se-rp').value = m.reps;
+        toast('Misura pronta: salva la correzione');
+      }));
+  }
+
   const ok = el('button', 'btn wide pri', 'Salva la correzione');
   ok.onclick = () => {
     const reps = parseNum($('#se-rp').value);
@@ -2556,6 +2600,7 @@ function sheetSerie(k, i, onChiudi) {
       if (kg != null && rp > 0) dr.push({ kg, reps: rp });
     });
     if (dr.length) x.drop = dr; else delete x.drop;
+    if (b.bar) x.bar = b.bar;
     scordaFatica();
     save(); chiudi(); toast('Serie corretta');
   };
@@ -2832,8 +2877,8 @@ function sheetSchede() {
   w.lastChild.style.marginTop = '0';
   w.append(el('p', 'muted',
     'Una scheda e\' la lista degli esercizi di una seduta: <strong>quali, quante serie e in che range di ripetizioni</strong>. Il carico no: quello cambia ogni volta, e lo aggiorni quando la usi.'));
-  const list = schede();
-  if (!list.length) w.append(el('p', 'hint', 'Nessuna scheda ancora.'));
+  const list = schedeVive(), arch = schedeArchiviate();
+  if (!list.length) w.append(el('p', 'hint', arch.length ? 'Sono tutte archiviate.' : 'Nessuna scheda ancora.'));
   schedeSeguite();
   for (const sc of list) {
     const r = el('button', 'prod');
@@ -2845,6 +2890,14 @@ function sheetSchede() {
         n ? ' · ' + n + (n === 1 ? ' seduta' : ' sedute') : ''}</div></div>
       <div class="kc">apri &rsaquo;</div>`;
     r.onclick = () => sheetScheda(sc.id);
+    w.append(r);
+  }
+  if (arch.length) {
+    const r = el('button', 'prod');
+    r.innerHTML = `<div class="grow"><div class="nm">Archiviate</div>
+      <div class="mt">${arch.length} ${arch.length === 1 ? 'scheda' : 'schede'}</div></div>
+      <div class="kc">apri &rsaquo;</div>`;
+    r.onclick = sheetArchivio;
     w.append(r);
   }
   if (list.length)
@@ -2867,6 +2920,36 @@ function sheetSchede() {
   w.append(el('p', 'note',
     'Un file JSON con le schede e gli esercizi tuoi che ci stanno dentro. '
     + 'Caricandone uno le schede si aggiungono alle tue.'));
+  sheet(w);
+}
+
+/** Le schede messe via, con le loro sedute ancora attaccate. */
+function sheetArchivio() {
+  const w = el('div'), L = schedeArchiviate();
+  w.append(el('h2', 'sec', 'Schede archiviate'));
+  w.lastChild.style.marginTop = '0';
+  w.append(el('p', 'muted', L.length
+    ? 'Non compaiono quando registri una seduta. Quelle già fatte restano nello storico.'
+    : 'Nessuna scheda archiviata.'));
+  for (const sc of L) {
+    const n = seduteScheda(sc.id).length;
+    const r = el('div', 'prod arch-r');
+    const a = el('button', 'arch-a', `<span class="nm">${esc(sc.nome)}</span>
+      <span class="mt">${sc.esercizi.length} esercizi${n ? ' · ' + n + (n === 1 ? ' seduta' : ' sedute') : ''}</span>`);
+    a.onclick = () => sheetScheda(sc.id);
+    const b = el('button', 'btn sm', 'Ripristina');
+    b.setAttribute('aria-label', 'Ripristina ' + sc.nome);
+    b.onclick = () => {
+      archiviaScheda(sc.id, false); route(); toast('Rimessa fra le schede');
+      if (schedeArchiviate().length) sheetArchivio(); else sheetSchede();
+    };
+    r.append(a, b);
+    w.append(r);
+  }
+  const t = el('button', 'btn wide', 'Torna alle schede');
+  t.style.marginTop = '12px';
+  t.onclick = sheetSchede;
+  w.append(t);
   sheet(w);
 }
 
@@ -2960,6 +3043,7 @@ function sheetScheda(id, statoPre) {
     if (!stato.esercizi.length) { toast('Serve almeno un esercizio'); return; }
     const rec = { id: sc.id, nome, esercizi: stato.esercizi };
     if (stato.recupero > 0) rec.recupero = stato.recupero;
+    if (sc.archiviata) rec.archiviata = true;      // correggerla non la ripristina
     const L = schede();
     const i = L.findIndex(x => x.id === rec.id);
     if (i >= 0) L[i] = rec; else L.push(rec);
@@ -2967,7 +3051,12 @@ function sheetScheda(id, statoPre) {
   };
   w.append(salva);
 
-  if (id) {
+  if (id && sc.archiviata) {
+    const br = el('button', 'btn wide', 'Ripristina la scheda');
+    br.style.marginTop = '8px';
+    br.onclick = () => { archiviaScheda(id, false); route(); sheetSchede(); toast('Rimessa fra le schede'); };
+    w.append(br);
+  } else if (id) {
     const seguita = segui(id);
     const altre = schedeSeguite().filter(x => x !== id).length;
     const bs = el('button', 'btn wide' + (seguita ? ' pri' : ''));
@@ -2992,6 +3081,15 @@ function sheetScheda(id, statoPre) {
           + (altre ? ` Le altre ${altre === 1 ? 'che segui gia\' resta' : 'che segui gia\' restano'}: `
               + 'un programma e\' fatto di piu\' giornate.' : '')));
 
+    const ba = el('button', 'btn wide', 'Archivia la scheda');
+    ba.style.marginTop = '8px';
+    ba.onclick = () => { archiviaScheda(id, true); route(); sheetSchede(); toast('Archiviata'); };
+    w.append(ba);
+    w.append(el('p', 'hint', 'Sparisce dagli elenchi' + (seguita ? ' e dal programma' : '')
+      + ', ma le sedute restano e la ripristini quando vuoi.'));
+  }
+
+  if (id) {
     const del = el('button', 'btn wide', 'Elimina la scheda');
     del.style.marginTop = '8px';
     del.onclick = () => {

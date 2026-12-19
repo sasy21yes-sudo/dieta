@@ -66,6 +66,14 @@ function puntiSfide(k = today(), n = 365) {
 
 /* ------------------------------------------------------------- costanza */
 /**
+ * Quante sedute a settimana ci si aspetta: quelle dichiarate, o quelle che fai
+ * di solito. Il bersaglio non e' mai "tutti i giorni".
+ */
+function seduteAttese(k = today()) {
+  return (usaHyrox() && S.hyrox?.profilo?.sedute) || seduteAbituali(k) || 3;
+}
+
+/**
  * Quattro punteggi, tutti sulla stessa scala 0-100 e tutti calcolati fino a
  * IERI: oggi e' una giornata a meta' e abbasserebbe ogni numero ogni mattina.
  * Non sono un voto sulla persona: dicono quanto e' continuo il registro, che
@@ -90,10 +98,7 @@ function costanze(k = today(), n = 28) {
 
   const allenati = giorni.filter(g =>
     allenatoIl(g)).length;
-  // il bersaglio non e' "tutti i giorni": e' quante sedute hai detto di reggere
-  const seduteObiettivo = (typeof usaHyrox === 'function' && usaHyrox()
-    && S.hyrox?.profilo?.sedute)
-    || (typeof seduteAbituali === 'function' && seduteAbituali(k)) || 3;
+  const seduteObiettivo = seduteAttese(k);
   const attese = Math.max(1, Math.round(giorni.length / 7 * seduteObiettivo));
 
   const sfideViste = giorni.filter(g => st.log[g]).length;
@@ -114,15 +119,6 @@ function costanze(k = today(), n = 28) {
            nutrizione, allenamento, sfide, registro, generale,
            dettaglio: { nutr, allenati, attese, sfideFatte, sfideViste, pesate } };
 }
-
-const LIVELLI_COSTANZA = [
-  { min: 85, nome: 'Ferrea', d: 'Il registro e\' continuo: ogni numero che leggi qui dentro vale.' },
-  { min: 65, nome: 'Solida', d: 'Abbastanza continua da fidarsi delle medie e delle previsioni.' },
-  { min: 45, nome: 'A tratti', d: 'I buchi cominciano a rendere rumorose le medie: le conclusioni reggono meno.' },
-  { min: 20, nome: 'Sfilacciata', d: 'Troppi giorni vuoti: i motori lavorano al buio e le previsioni valgono poco.' },
-  { min: 0,  nome: 'Da riprendere', d: 'Ricomincia da una cosa sola: la pesata del mattino. Il resto viene dietro.' }
-];
-const livelloCostanza = v => LIVELLI_COSTANZA.find(l => v >= l.min) || LIVELLI_COSTANZA[4];
 
 /* ====================================================== la fiamma
 
@@ -201,32 +197,6 @@ function bloccoFiamma(giorni, compatto) {
 }
 
 /* ---------------------------------------------------------- componenti */
-/** Anello di punteggio: un numero solo merita una forma sola, non un grafico. */
-function anello(pct, etichetta, sotto, tinta) {
-  const R = 25, C = 2 * Math.PI * R, W = 68;
-  const box = el('div', 'ring');
-  const s = mk('svg', { viewBox: `0 0 ${W} ${W}` });
-  s.append(mk('circle', { cx: W / 2, cy: W / 2, r: R, fill: 'none',
-    stroke: 'var(--wash)', 'stroke-width': 7 }));
-  s.append(mk('circle', { cx: W / 2, cy: W / 2, r: R, fill: 'none',
-    stroke: tinta || 'var(--pine)', 'stroke-width': 7, 'stroke-linecap': 'round',
-    'stroke-dasharray': `${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}`,
-    transform: `rotate(-90 ${W / 2} ${W / 2})` }));
-  const t = mk('text', { x: W / 2, y: W / 2 + 5, 'text-anchor': 'middle',
-    'font-size': 17, 'font-weight': 600, fill: 'var(--ink)',
-    'font-family': 'var(--sans)' });
-  t.textContent = pct;
-  s.append(t);
-  box.append(s);
-  if (typeof osserva === 'function') osserva(box, () => {
-    riempiAnello(s.querySelectorAll('circle')[1], pct / 100);
-    contaSu(t, pct, { dur: 900 });
-  });
-  box.append(el('div', 'rl', esc(etichetta)));
-  if (sotto) box.append(el('div', 'rs', esc(sotto)));
-  return box;
-}
-
 /** La carta della sfida, su Oggi. */
 function cardSfida(k) {
   const s = sfidaDelGiorno(k);
@@ -277,12 +247,12 @@ function cardSfida(k) {
 
   /* Il piede: la fiamma della striscia, e i punti che salgono contando. */
   const f = el('div', 'sfida-f');
-  // la fiamma sta in Dati, sopra gli anelli: qui rubava la scena alla sfida
+  // la fiamma sta nella carta della costanza: qui rubava la scena alla sfida
   f.append(el('span', 'mono muted',
     (typeof streak === 'function' ? streak(k) : p.fila) + ' giorni di fila'));
   const nums = el('div', 'sf-nums');
   const np = el('span', 'v'), nf2 = el('span', 'v');
-  nums.append(el('span', 'l', 'punti'), np, el('span', 'l', 'fatte'), nf2);
+  nums.append(el('span', 'l', 'punti sfide'), np, el('span', 'l', 'fatte'), nf2);
   f.append(nums);
   c.append(f);
   if (typeof osserva === 'function') osserva(nums, () => {
@@ -300,33 +270,6 @@ function cardSfida(k) {
   return c;
 }
 
-/** Il blocco costanza per la scheda Dati. */
-function cardCostanza(k, n) {
-  const co = costanze(k, n);
-  const liv = livelloCostanza(co.generale);
-  const c = el('div', 'cw');
-  c.append(el('h3', null, 'Costanza'));
-  if (typeof streak === 'function') {
-    const fb = bloccoFiamma(streak(k));
-    fb.style.margin = '2px 0 10px';
-    c.append(fb);
-  }
-  c.append(el('div', 'sub',
-    `Ultimi ${co.n} giorni: quanto e' continuo il registro, non un voto su di te.`));
-
-  const riga = el('div', 'rings');
-  riga.append(anello(co.generale, 'Generale', liv.nome));
-  riga.append(anello(co.nutrizione, 'Nutrizione', `${co.dettaglio.nutr}/${co.n} giorni`, 'var(--c1)'));
-  riga.append(anello(co.allenamento, 'Allenamento', `${co.dettaglio.allenati}/${co.dettaglio.attese} sedute`, 'var(--c2)'));
-  riga.append(anello(co.sfide, 'Sfide', `${co.dettaglio.sfideFatte}/${co.n}`, 'var(--c3)'));
-  c.append(riga);
-
-  // il "come si calcola" stava qui in un paragrafo sempre aperto: il livello
-  // basta, e i pesi del punteggio sono nella storia del progetto
-  c.append(el('p', 'note', `<strong>${esc(liv.nome)}</strong> — ${esc(liv.d)}`));
-  return c;
-}
-
 /* ------------------------------------------------------ menu a tendina */
 /**
  * I tre puntini aprono un menu, non direttamente le impostazioni: profilo,
@@ -340,7 +283,8 @@ function cardCostanza(k, n) {
    era un tocco in piu' per arrivare a un foglio che ora si apre da solo. Era
    una terza superficie di navigazione che non aggiungeva una destinazione. */
 
-/* ------------------------------------------------------------ traguardi */
+/* ------------------------------------------------------------ traguardi
+   Qui si contano; a mostrarli, come badge, ci pensa `profilo.js`. */
 /**
  * I traguardi si leggono dai dati gia' registrati: non chiedono niente in piu'
  * e non si possono perdere. Servono a rendere visibile il tempo passato, che
@@ -350,7 +294,7 @@ function cardCostanza(k, n) {
 function valoreTraguardo(tipo) {
   switch (tipo) {
     case 'pesate': return Object.values(S.log).filter(d => d?.peso != null).length;
-    case 'fila': return typeof streak === 'function' ? streak() : 0;
+    case 'fila': return filaMigliore();
     case 'sedute': return Object.keys(S.palestra?.sessioni || {})
       .filter(k => (S.palestra.sessioni[k].serie || []).length).length;
     case 'schede': return (S.palestra?.schede || []).length;
@@ -382,41 +326,37 @@ function valoreTraguardo(tipo) {
   }
 }
 
-function traguardi() {
-  return (SF?.traguardi || []).map(t => {
-    const v = valoreTraguardo(t.tipo);
-    return { ...t, val: v, preso: v >= t.soglia,
-             quota: Math.max(0, Math.min(1, v / t.soglia)) };
-  });
+/** La fila piu' lunga di sempre: quella di adesso si rompe, e il badge con lei. */
+function filaMigliore() {
+  let top = 0, n = 0, prima = null;
+  for (const k of loggedDays().slice().sort()) {
+    if (!(dayScore(k) > 0)) continue;
+    n = prima && addDays(prima, 1) === k ? n + 1 : 1;
+    top = Math.max(top, n); prima = k;
+  }
+  return top;
 }
 
-function cardTraguardi() {
-  const list = traguardi();
-  if (!list.length) return null;
-  const presi = list.filter(t => t.preso);
-  const prossimi = list.filter(t => !t.preso).sort((a, b) => b.quota - a.quota).slice(0, 3);
-  const c = el('div', 'cw');
-  c.append(el('h3', null, 'Traguardi'));
-  c.append(el('div', 'sub', `${presi.length} su ${list.length}. Si sbloccano da soli sui dati che registri: non chiedono niente in piu' e non si possono perdere.`));
-
-  const g = el('div', 'trofei');
-  for (const t of list) {
-    const b = el('div', 'trofeo' + (t.preso ? ' on' : ''));
-    b.innerHTML = `<span class="ic">${t.preso ? '★' : '☆'}</span>
-      <span class="nm">${esc(t.n)}</span>
-      <span class="ds">${esc(t.d)}</span>`;
-    b.title = t.d;
-    g.append(b);
+/**
+ * Tutti i traguardi, con quelli presi. Una volta preso resta: la data finisce
+ * in `S.badge.presi`, o cancellare una scheda toglierebbe un badge in mostra.
+ * La prima volta che l'app li guarda non sa *quando* sono stati presi, e non
+ * lo inventa: `null`.
+ */
+function traguardi() {
+  if (!SF?.traguardi) return [];
+  const gia = S.badge?.presi, presi = { ...(gia || {}) };
+  const L = SF.traguardi.map(t => {
+    const v = valoreTraguardo(t.tipo);
+    if (v >= t.soglia && !(t.id in presi)) presi[t.id] = gia ? today() : null;
+    const preso = t.id in presi;
+    return { ...t, val: v, preso, quando: presi[t.id] || null,
+             quota: preso ? 1 : Math.max(0, Math.min(1, v / t.soglia)) };
+  });
+  if (!gia || Object.keys(presi).length > Object.keys(gia).length) {
+    S.badge = { ...(S.badge || {}), presi };
+    save();
   }
-  c.append(g);
-
-  if (prossimi.length) {
-    c.append(el('div', 'eyebrow', 'I piu vicini'));
-    c.lastChild.style.marginTop = '12px';
-    for (const t of prossimi)
-      c.append(meter({ lab: t.n, val: Math.round(t.val * 10) / 10, tgt: t.soglia,
-        unit: '', dec: t.tipo === 'vita' || t.tipo === 'forza' ? 1 : 0, tolleranza: 0 }));
-  }
-  c.append(el('p', 'note', esc(SF.nota_traguardi || '')));
-  return c;
+  // una simulazione HYROX non si propone a chi quella parte l'ha spenta
+  return L.filter(t => t.preso || t.tipo !== 'sim' || usaHyrox());
 }

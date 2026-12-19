@@ -86,19 +86,6 @@
   font-family:var(--mono);font-size:10px;color:var(--ink-3)}
 .calscale i{width:11px;height:11px;border-radius:3px;display:block}
 
-/* le tre pose in fila dentro "Chi sei": piccole, perche' qui non si guarda la
-   foto, si guarda se il filo c'e' ancora */
-.foto-tris{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
-.foto-tris figure{margin:0;position:relative;aspect-ratio:3/4;border-radius:9px;
-  overflow:hidden;background:var(--wash);border:1px solid var(--rule)}
-.foto-tris img{width:100%;height:100%;object-fit:cover;display:block}
-.foto-tris figcaption{position:absolute;left:0;right:0;bottom:0;font-family:var(--mono);
-  font-size:9px;color:#fff;padding:10px 3px 3px;text-align:center;
-  background:linear-gradient(transparent,rgba(0,0,0,.75))}
-.foto-tris figure.vuota{display:flex;align-items:center;justify-content:center}
-.foto-tris figure.vuota figcaption{position:static;background:none;color:var(--ink-3);
-  padding:0;line-height:1.5}
-
 /* --------- il pasto su Oggi ---------
    Gli ingredienti non sono piu' in lista: la riga dice cosa e' cambiato e si
    apre. L'icona a sinistra da' il momento della giornata prima del nome. */
@@ -665,15 +652,6 @@
   color:var(--ink-3)}
 .btn.grow{flex:1}
 
-/* ---------------- anelli di punteggio ---------------- */
-.rings{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 4px}
-.ring{text-align:center;min-width:0}
-.ring svg{width:100%;max-width:70px;height:auto;display:block;margin:0 auto}
-.ring .rl{font-size:11px;font-weight:600;margin-top:5px;overflow:hidden;
-  text-overflow:ellipsis;white-space:nowrap}
-.ring .rs{font-family:var(--mono);font-size:9px;color:var(--ink-3);margin-top:1px;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-
 /* ---------------- porzioni del giorno ---------------- */
 /* Due righe di proposito, non per traboccamento: il nome sopra — che puo'
    essere lungo e portarsi dietro "al posto di ..." — e sotto i comandi, che
@@ -770,17 +748,6 @@
 .st-r .go{color:var(--ink-3);font-size:17px;flex:none}
 .meal-h .grow.tap{cursor:pointer}
 .meal-h .grow.tap .meal-name::after{content:' ›';color:var(--ink-3);font-weight:400}
-
-/* ---------------- traguardi ---------------- */
-.trofei{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0 4px}
-.trofeo{background:var(--wash);border:1px solid transparent;border-radius:10px;
-  padding:10px 8px;text-align:center;opacity:.5}
-.trofeo.on{opacity:1;background:var(--pine-soft);border-color:var(--pine-line)}
-.trofeo .ic{display:block;font-size:17px;line-height:1;color:var(--ink-3)}
-.trofeo.on .ic{color:var(--pine)}
-.trofeo .nm{display:block;font-size:11px;font-weight:600;margin-top:4px;line-height:1.25}
-.trofeo .ds{display:block;font-family:var(--mono);font-size:8.5px;color:var(--ink-3);
-  margin-top:3px;line-height:1.3}
 
 /* =========================================================== animazioni
    Chi ha attivato "riduci movimento" nelle impostazioni di sistema non vede
@@ -1218,7 +1185,7 @@ button.sp-h{cursor:pointer}
   width:0;height:0;border:5px solid transparent}
 .cfr .riga i::before{left:4px;border-right-color:var(--ink)}
 .cfr .riga i::after{right:4px;border-left-color:var(--ink)}
-.cfr .tag{position:absolute;bottom:8px;font-family:var(--mono);font-size:10px;
+.cfr .tag{position:absolute;top:8px;font-family:var(--mono);font-size:10px;
   color:#fff;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:99px;
   pointer-events:none}
 .cfr .tag.sx{left:8px} .cfr .tag.dx{right:8px}
@@ -1327,7 +1294,7 @@ html.camf-on,html.camf-on body{overflow:hidden}
 .camf-op input{flex:1;min-width:0;accent-color:#fff}
 .camf-nota{margin:8px 2px 0;font-size:11.5px;line-height:1.4;opacity:.72}
 
-.camf-aiuto{bottom:0;padding:26px 16px 12px;text-align:center;
+.camf-aiuto{bottom:0;padding:26px 104px 14px 14px;text-align:left;
   background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.5))}
 .camf-aiuto b{display:block;font-size:15px;font-weight:600}
 .camf-aiuto span{display:block;font-size:12px;opacity:.8;margin-top:1px}
@@ -2639,3 +2606,195 @@ button.btn:disabled{opacity:.4}
 .pg-prima{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:-4px 2px 12px;
   font-size:13px;color:var(--ink-2)}
 .pg-prima .lev-link{flex:none}
+
+/* ============================================ kg o percentuale, in Corpo */
+.comp-u{margin:0 0 14px}
+
+/* ================================================ i conti della composizione */
+.clc-r{display:grid;grid-template-columns:1fr auto;gap:1px 12px;align-items:baseline;
+  padding:11px 0;border-top:.5px solid var(--rule)}
+.calcoli h2+.clc-r{border-top:0;padding-top:0}
+.clc-r .t{font-size:15px}
+.clc-r .v{font-size:17px;font-weight:600;white-space:nowrap}
+.clc-r .v em{font-style:normal;font-size:12px;font-weight:400;color:var(--ink-3);margin-left:2px}
+.clc-r .d{grid-column:1/-1;font-size:12.5px;color:var(--ink-2);line-height:1.4}
+.clc-p{border-top:.5px solid var(--rule)}
+.clc-out{margin-top:14px;min-height:74px}
+.clc-out p{margin:0;font-size:13px;color:var(--ink-2);line-height:1.45}
+.mic-h{font-size:15px;font-weight:600;margin:18px 0 6px}
+
+/* ============================================================ il rango */
+.rg-t{display:flex;align-items:center;gap:13px;width:100%;padding:0;border:0;background:none;
+  font:inherit;color:inherit;text-align:left;cursor:pointer}
+.rg-t b{display:block;font-size:26px;font-weight:700;letter-spacing:-.015em;line-height:1.15}
+.rg-t .grow>span{font-size:13px;color:var(--ink-2)}
+.rg-t .go{font-size:20px;color:var(--ink-3)}
+.rg-g{display:flex;gap:4px;margin:8px 0 0}
+.rg-g i{flex:1;height:5px;border-radius:3px;background:var(--rule)}
+.rg-g i.on{background:var(--pine)}
+.rg-p{margin:9px 0 0;font-size:13px;color:var(--ink-2);line-height:1.45}
+.rg-bb{margin:14px 0}
+.rg-b{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:baseline;
+  padding:10px 0;border-top:.5px solid var(--rule)}
+.rg-b .l{font-size:15px}
+.rg-b .v{font-size:15px;font-weight:600}
+.rg-b .v em{font-style:normal;font-weight:400;font-size:12px;color:var(--ink-3)}
+.rg-b .t,.rg-b .d{grid-column:1/-1}
+.rg-b .t,.rg-s .t,.mic-r .b{display:block;height:6px;border-radius:3px;background:var(--wash);overflow:hidden}
+.rg-b .t i,.rg-s .t i,.mic-r .b i{display:block;height:100%;border-radius:3px;background:var(--pine)}
+.rg-b .d{font-size:12px;color:var(--ink-3)}
+.rg-riga{display:flex;align-items:center;gap:10px;width:100%;border:0;text-align:left;
+  font:inherit;color:inherit;cursor:pointer}
+.rg-riga b{font-size:15px;font-weight:600}
+.rg-riga .rg-g{max-width:110px;margin-top:5px}
+.rg-riga .p{font-size:13px;color:var(--ink-2)}
+.rg-riga .go{font-size:20px;color:var(--ink-3);line-height:1}
+.rg-s{display:grid;grid-template-columns:22px 1fr auto;gap:4px 8px;align-items:baseline;
+  padding:10px 0;border-top:.5px solid var(--rule)}
+.rg-s .n{font-size:13px;color:var(--ink-3)}
+.rg-s .q{font-size:15px}
+.rg-s .p{font-size:15px;font-weight:600}
+.rg-s .t{grid-column:2/-1}
+.rg-s .t i{background:var(--ink-3)}
+.rg-s.ora .q{font-weight:600}
+.rg-s.ora .t i{background:var(--pine)}
+
+/* l'archivio delle schede: il nome apre, il bottone rimette */
+.arch-a{flex:1;min-width:0;min-height:44px;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.arch-a span{display:block}
+.arch-r .btn{flex:none}
+
+/* ============================================= profilo, cornici, badge
+   Terracotta, bronzo, marmo, oro: sono materiali, non giudizi, e stanno solo
+   qui. Il verde e l'ambra dell'app vogliono dire altro. */
+:root{--mat-t:#B4553A;--mat-t2:#E3A68F;--mat-b:#94632A;--mat-b2:#DDB57C;
+  --mat-m:#6B7A81;--mat-m2:#C4CED2;--mat-o:#A8790A;--mat-o2:#EBCB6B}
+@media (prefers-color-scheme:dark){:root{--mat-t:#D37F61;--mat-t2:#7D3C29;--mat-b:#C6965A;--mat-b2:#6A4519;
+  --mat-m:#B2BEC3;--mat-m2:#56646A;--mat-o:#E2BC55;--mat-o2:#7C5A0C}}
+.md{position:relative;display:block;flex:none}
+.md-f{position:absolute;inset:14%;border-radius:50%;overflow:hidden;background:var(--wash);color:var(--ink-3);
+  display:flex;align-items:center;justify-content:center}
+.md-f img{width:100%;height:100%;object-fit:cover;display:block}
+.cor{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
+.cor-1,.cor-2{--c1:var(--mat-t);--c2:var(--mat-t2)}
+.cor-3,.cor-4{--c1:var(--mat-b);--c2:var(--mat-b2)}
+.cor-5{--c1:var(--mat-m);--c2:var(--mat-m2)}
+.cor-6,.cor-7{--c1:var(--mat-o);--c2:var(--mat-o2)}
+.cor .c1{fill:var(--c1)} .cor .c2{fill:var(--c2)}
+.cor .l{fill:none;stroke:var(--c1)} .cor .c0.l{stroke:var(--rule)} .cor .c3.l{stroke:var(--paper)}
+.cor .orlo path{stroke:var(--paper);stroke-width:1}
+
+.rie{text-align:center}
+.rie-f{position:relative;display:block;margin:4px auto 0;padding:0;border:0;background:none;color:inherit;cursor:pointer}
+.rie-c{position:absolute;right:8px;bottom:8px;width:36px;height:36px;border-radius:50%;background:var(--pine);
+  color:var(--paper);box-shadow:0 0 0 3px var(--paper);display:flex;align-items:center;justify-content:center}
+.rie-n{margin-top:10px;font-size:22px;font-weight:700;letter-spacing:-.01em;line-height:1.2}
+.rie-r{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0;padding:0 12px;border:0;background:none;
+  font:inherit;color:var(--pine);cursor:pointer}
+.rie-r b{font-size:17px;font-weight:600}
+.rie-r .go{font-size:19px;line-height:1}
+.rie-d{margin:-4px auto 0;max-width:290px;font-size:13px;line-height:1.45;color:var(--ink-2);text-wrap:balance}
+.rie-s{display:grid;grid-template-columns:repeat(3,1fr);margin:16px 0;padding:12px 0;
+  border-top:.5px solid var(--rule);border-bottom:.5px solid var(--rule)}
+.rie-s span{font-size:12px;color:var(--ink-2);line-height:1.3}
+.rie-s b{display:block;font-size:22px;font-weight:600;color:var(--ink)}
+.rie-b,.bd-g{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px;margin:4px 0 14px}
+.bd-b{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:2px;border:0;
+  background:none;font:inherit;color:inherit;cursor:pointer}
+.bd-b .n{font-size:12.5px;font-weight:600;line-height:1.25;text-align:center}
+.bd-b .q{font-size:11.5px;color:var(--ink-3);margin-top:-3px}
+.bd-b.no .n{font-weight:400;color:var(--ink-2)}
+.bd{display:flex;align-items:center;justify-content:center;flex:none;border-radius:50%;color:#fff;
+  background:var(--bd);box-shadow:inset 0 0 0 2px var(--bd),inset 0 0 0 3.5px rgba(255,255,255,.55)}
+.bd-1{--bd:#94632A} .bd-2{--bd:#6B7A81} .bd-3{--bd:#A8790A}
+.bd-no{background:none;box-shadow:none;border:1.5px dashed var(--ink-3);color:var(--ink-3);font-size:24px;font-weight:300}
+.bd-uno{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.bd-uno h2.sec{margin:8px 0 0} .bd-uno p{margin:0}
+.bd-uno .q{font-size:13px;color:var(--ink-2)}
+.bd-uno .btn{margin-top:6px}
+.bd-t{display:block;width:100%;max-width:240px;height:6px;border-radius:3px;background:var(--wash);overflow:hidden}
+.bd-t i{display:block;height:100%;border-radius:3px;background:var(--pine)}
+.sc-r{display:flex;align-items:center;gap:14px;padding:11px 0;border-top:.5px solid var(--rule)}
+.sc-r b{display:block;font-size:17px;font-weight:600}
+.sc-r .d{display:block;font-size:13px;line-height:1.4;color:var(--ink-2)}
+.sc-r .q{display:block;margin-top:2px;font-size:12px;color:var(--ink-3)}
+.sc-r.ora .q{color:var(--pine);font-weight:600}
+.alli [hidden]{display:none}
+.alli-tondo{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.6)}
+
+/* ==================================================== i micronutrienti
+   La barra si ferma al riferimento: il di piu' non e' una cosa da guardare,
+   salvo quando supera il massimo, e allora lo dice la parola. */
+.mic-f{margin:4px 0 10px;font-size:15px;line-height:1.45}
+.seg+.mic-f{margin-top:14px}
+.mic-r{border-top:.5px solid var(--rule)}
+.mic-r>summary{display:grid;grid-template-columns:1fr 156px;gap:5px 10px;align-items:baseline;
+  padding:11px 0;cursor:pointer;list-style:none}
+.mic-r>summary::-webkit-details-marker{display:none}
+.mic-r .n{font-size:15px}
+.mic-r .v{text-align:right;font-size:14px;font-weight:600;white-space:nowrap}
+.mic-r .v em{font-style:normal;font-weight:400;font-size:12px;color:var(--ink-3)}
+.mic-r .b{align-self:center}
+.mic-r .b i.warn{background:var(--amber)}
+.mic-r .b i.mute{background:var(--ink-3)}
+.mic-r .s{font-size:12px;color:var(--ink-3);text-align:right}
+.mic-r .s.warn{color:var(--amber);font-weight:600}
+.mic-d{padding:0 0 12px}
+.mic-d p{margin:0 0 6px;font-size:13px;color:var(--ink-2);line-height:1.45}
+.mic-s{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:baseline;width:100%;
+  padding:11px 0;border:0;border-top:.5px solid var(--rule);background:none;text-align:left;
+  font:inherit;font-size:15px;color:inherit}
+button.mic-s{cursor:pointer}
+.mic-s em{font-style:normal;font-size:12px;color:var(--ink-3)}
+.mic-s .go{font-size:14px;color:var(--pine)}
+
+/* ================================================= il video del bilanciere
+   Il nero e le barre sono quelle della fotocamera e di "riallinea"; l'esito
+   invece sta sulle superfici dell'app, perche' li' si legge. */
+.bil .camf-v{touch-action:none;-webkit-user-select:none;user-select:none;cursor:crosshair}
+.bil .camf-v video{object-fit:fill;pointer-events:none}
+.bil-ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.bil .alli-ok:disabled{opacity:.35}
+.bil .alli-ok.ferma{background:#E5483B;color:#fff}
+/* si legge dalla panca, a due metri */
+.bil-num{position:absolute;right:14px;top:8px;font-size:84px;line-height:1;font-weight:700;
+  font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.75);pointer-events:none}
+.bil-pan{min-height:64px}
+.bil-nota{margin:4px 0;font-size:13px;line-height:1.4;text-align:center;opacity:.78}
+.bil-alt{display:block;margin:2px auto 0;padding:8px 14px;border:0;background:none;color:#fff;
+  font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.bil-esito{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  background:var(--bg);color:var(--ink);
+  padding:calc(10px + var(--safe-t)) 14px calc(24px + var(--safe-b))}
+.bil-testa{display:flex;justify-content:space-between;gap:8px;margin-bottom:14px}
+.bil-frase{margin:2px 0 12px;font-size:17px;line-height:1.4}
+.bil-t{margin-top:6px}
+.bil-esito .cw .field{margin-top:8px}
+.bil-r{display:grid;grid-template-columns:24px 1fr 40px 52px 46px;gap:8px;align-items:center;
+  min-height:32px;border-top:.5px solid var(--rule);font-size:14px;font-variant-numeric:tabular-nums}
+.bil-r>span{text-align:right;white-space:nowrap}
+.bil-r>span:nth-child(-n+2){text-align:left}
+.bil-r.testa{border-top:0;font-size:11.5px;color:var(--ink-3);min-height:24px}
+.bil-r .v{font-weight:600}
+.bil-r .b{height:8px;border-radius:4px;background:var(--wash);overflow:hidden}
+#sheet .bil-r .b{background:var(--rule)}
+.bil-r .b i{display:block;height:100%;border-radius:4px;background:var(--pine)}
+.bil-b{display:flex;align-items:center;justify-content:center;gap:8px;margin:4px 0 8px}
+.bil-s{display:flex;align-items:center;gap:10px;width:100%;padding:11px 0;border:0;
+  border-top:.5px solid var(--rule);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.bil-s .body{flex:1;min-width:0}
+.bil-s b{display:block;font-size:15px;font-weight:600}
+.bil-s .body span{display:block;font-size:12.5px;color:var(--ink-3)}
+.bil-s .v{font-size:15px;white-space:nowrap}
+.bil-s .go{color:var(--ink-3)}
+
+/* ============================================================== il marchio
+   Testa e nome, in basso a destra su ogni anteprima. Non si tocca: sotto c'e'
+   il disco da toccare, o il cursore del confronto da trascinare. */
+.logo-m{position:absolute;right:10px;bottom:10px;z-index:3;display:flex;align-items:center;gap:6px;
+  color:#fff;pointer-events:none}
+.logo-m svg{display:block;flex:none;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
+.bil-esito[hidden]{display:none}
+.ben-l{display:flex;flex-direction:column;align-items:center;gap:11px;margin:4px 0 18px}
+.ben-l svg{display:block}
+.ben-l img{display:block;border-radius:22%}

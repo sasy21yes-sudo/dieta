@@ -1023,7 +1023,9 @@ async function pfSalva() {
   if (pfS.dest === '*extra') {
     const t = pfTotale();
     d.extra.push({ nome: pfS.prop.nome || 'Piatto dalla foto', kcal: t.kcal,
-      p: t.p, c: t.c, g: t.g, fibre: t.fibre, stimato: true });
+      p: t.p, c: t.c, g: t.g, fibre: t.fibre, stimato: true,
+      // di cosa era fatto: senza, i micronutrienti del piatto sono un buco
+      ing: A.map(a => ({ alimento: a.nome, qta: a.qta })) });
   } else {
     for (const a of A) aggiungiAlPasto(pfS.dest, pfS.k, a.nome, a.qta);
     /* **E il pasto si spunta.** Senza, le calorie non entrano in `consumed()`

@@ -497,8 +497,11 @@ function viewBenvenuto(v) {
   /* Dopo una cancellazione l'app riparte da qui: se sul telefono c'e' una
      copia, la risposta a "da cosa vuoi partire" e' "da dove eri". */
   if (typeof cartaRipristino === 'function') v.append(cartaRipristino());
-  const c = el('div', 'card');
-  c.append(el('div', 'eyebrow', 'Primo avvio'));
+  const c = el('div', 'card ben-c');
+  const lg = el('div', 'ben-l');
+  lg.innerHTML = `<img src="icons/icon.svg" alt="" width="84" height="84">`;
+  lg.append(logoNome(20));
+  c.append(lg);
   c.append(el('h2', 'sec', 'Da cosa vuoi partire?'));
   c.lastChild.style.marginTop = '0';
   c.append(el('p', 'muted',
@@ -625,8 +628,9 @@ function viewPiano(v) {
     const bd = el('button', 'btn wide');
     bd.style.marginTop = '8px';
     bd.textContent = 'Elimina questo profilo';
-    bd.onclick = () => {
+    bd.onclick = async () => {
       if (!confirm(`Eliminare "${profiloAttivo().nome}" con tutto il suo diario? Non si puo’ annullare.`)) return;
+      await fotoElimina(fotoProfiloId()).catch(() => {});
       localStorage.removeItem(chiaveStato());
       const p = profili();
       p.lista = p.lista.filter(x => x.id !== p.attivo);
@@ -741,7 +745,8 @@ function pianoSezione(v) {
     tit.append(dl);
   }
   testa.append(tit);
-  testa.append(el('p', 'muted', s.perche));
+  // a profilo fatto sotto c'e' il riepilogo, e il perche' lo dice gia' "I tuoi dati"
+  if (pianoTab !== 'profilo' || !profiloCompilato()) testa.append(el('p', 'muted', s.perche));
   v.append(testa);
 
   ({ profilo: sezProfilo, target: sezTarget, alimenti: sezAlimenti,
@@ -776,7 +781,7 @@ function pianoSezione(v) {
  * apriva il primo passo del piano e la prima domanda era quali parti dell'app
  * spegnere, cioe' una scelta che si puo' fare solo dopo aver capito cosa fa.
  *
- * Ora: chi sei (le foto, se ci sei gia'), i dati che servono ai conti, e in
+ * Ora: chi sei (foto, rango e badge, se ci sei gia'), i dati che servono ai conti, e in
  * fondo cosa ti serve — che e' la domanda giusta da fare per ultima, quando
  * hai gia' visto il resto.
  */
@@ -787,15 +792,12 @@ function profiloCompilato() {
 
 function sezProfilo(v) {
   const p = piano();
-  // le anteprime sono blob URL: senza questo se ne accumula una terna a ogni
-  // ridisegno della schermata
-  if (typeof liberaUrl === 'function') liberaUrl();
-
-  /* --- 1. tu, come ti vedi cambiare ---
+  /* --- 1. tu: foto, rango, badge ---
      Sta sopra ai numeri perche' e' l'unica parte di questa schermata che parla
      di te e non dei tuoi dati. Compare solo a profilo fatto: al primo avvio
-     sarebbe una scatola vuota davanti a un modulo da riempire. */
-  if (profiloCompilato()) v.append(cardFotoProfilo());
+     sarebbe una scatola vuota davanti a un modulo da riempire. Le foto dei
+     progressi stavano qui: hanno gia' la loro voce nel menu. */
+  if (profiloCompilato()) v.append(cardRiepilogo());
 
   /* --- 2. i dati anagrafici --- */
   const c = el('div', 'card');
@@ -848,77 +850,6 @@ function sezProfilo(v) {
 
   /* --- 3. cosa ti serve, per ultimo --- */
   v.append(cardModuli());
-}
-
-/**
- * Le foto dei progressi, viste da qui.
- *
- * Non e' un doppione della scheda Foto: li' si scatta e si confronta, qui si
- * vede a colpo d'occhio se il filo c'e' ancora. Il numero che conta non e'
- * quante foto hai ma da quanto non ne fai una: e' la costanza a rendere
- * confrontabili due scatti, non la qualita' del singolo.
- */
-function cardFotoProfilo() {
-  const c = el('div', 'card');
-  c.append(el('div', 'row between',
-    '<div><div class="eyebrow">Come ti vedi cambiare</div>'
-    + '<div class="tname">Le tue foto</div></div>'));
-  const corpo = el('div');
-  c.append(corpo);
-  corpo.append(el('p', 'muted', 'Carico…'));
-
-  const vai = el('button', 'btn wide');
-  vai.style.marginTop = '10px';
-  vai.textContent = 'Apri le foto dei progressi';
-  vai.onclick = () => { apri('#/foto'); };
-  c.append(vai);
-
-  if (typeof fotoTutte === 'function') fotoTutte().then(tutte => {
-    corpo.innerHTML = '';
-    if (!tutte.length) {
-      corpo.append(el('p', 'muted',
-        'Nessuno scatto ancora. Il primo e\' il riferimento: da li\' in poi ogni '
-        + 'confronto ha senso, e in un mese si vede quello che la bilancia non dice.'));
-      return;
-    }
-    const ultime = new Map();
-    for (const f of tutte) {
-      const q = ultime.get(f.posa);
-      if (!q || f.giorno > q.giorno) ultime.set(f.posa, f);
-    }
-    const ultimo = tutte.reduce((a, b2) => a.giorno >= b2.giorno ? a : b2);
-    const gg = Math.round((new Date(today()) - new Date(ultimo.giorno)) / 864e5);
-    corpo.append(el('div', 'read',
-      `<span><b>${tutte.length}</b> ${tutte.length === 1 ? 'scatto' : 'scatti'}</span>`
-      + `<span>${ultime.size} ${ultime.size === 1 ? 'posa' : 'pose'}</span>`
-      + `<span>${gg === 0 ? 'l\'ultimo oggi' : gg === 1 ? 'l\'ultimo ieri'
-        : gg + ' giorni dall\'ultimo'}</span>`));
-
-    const gr = el('div', 'foto-tris');
-    for (const [posa, lab] of (typeof POSE !== 'undefined' ? POSE : [])) {
-      const f = ultime.get(posa);
-      const fig = el('figure');
-      if (f) {
-        const u = URL.createObjectURL(f.blob);
-        if (typeof fotoUrls !== 'undefined') fotoUrls.push(u);
-        fig.innerHTML = `<img src="${u}" alt="${esc(lab)}">`
-          + `<figcaption>${esc(lab.toLowerCase())} · ${esc(f.giorno.slice(5))}</figcaption>`;
-      } else {
-        fig.className = 'vuota';
-        fig.innerHTML = `<figcaption>${esc(lab.toLowerCase())}<br>mai</figcaption>`;
-      }
-      gr.append(fig);
-    }
-    corpo.append(gr);
-    if (gg >= 14) corpo.append(el('div', 'hint',
-      `L'ultima e' di ${gg} giorni fa. Non c'e' una cadenza giusta, ma sotto le due `
-      + 'settimane fra uno scatto e l\'altro il confronto diventa rumore: il corpo '
-      + 'non cambia cosi\' in fretta.'));
-  }).catch(() => {
-    corpo.innerHTML = '';
-    corpo.append(el('p', 'muted', 'Archivio foto non disponibile su questo browser.'));
-  });
-  return c;
 }
 
 /* ---------------------------------------------------------------- target */
@@ -1085,6 +1016,7 @@ function sezAlimenti(v) {
 function sheetAlimento(nome, pre) {
   const p = piano();
   const cur = nome ? D.alimenti[nome] : (pre || null);
+  const cMic = microCampi(cur?.micro);
   const w = el('div');
   w.append(el('div', 'eyebrow', nome ? 'Alimento' : pre ? 'Da Open Food Facts' : 'Nuovo alimento'));
   w.append(el('h2', 'sec', nome ? esc(nome) : 'Valori per 100 ' + (cur?.unita || 'g')));
@@ -1098,7 +1030,8 @@ function sheetAlimento(nome, pre) {
     const v = id => ($('#al-' + id)?.value ?? '').trim();
     if (!$('#al-kcal')) return pre;                 // il modulo non c'e' ancora
     return { ...(pre || {}), nome: v('nome'), categoria: v('categoria'),
-      kcal: v('kcal'), p: v('p'), c: v('c'), g: v('g'), fibre: v('fibre') };
+      kcal: v('kcal'), p: v('p'), c: v('c'), g: v('g'), fibre: v('fibre'),
+      micro: cMic ? microLeggi(cMic) : pre?.micro };
   };
 
   /* Il codice a barre sta qui, dove uno ha in mano la confezione. Prima era
@@ -1121,6 +1054,7 @@ function sheetAlimento(nome, pre) {
           fibre: a.fibre ?? indietro?.fibre,
           unita: a.unita || indietro?.unita,
           categoria: indietro?.categoria || '',
+          micro: a.micro || indietro?.micro,
           barcode: a.codice, origine: a.origine || null,
           /* Il controllo di coerenza vale anche qui: i valori di Open Food
              Facts li inseriscono le persone, e un prodotto che dichiara 30
@@ -1147,7 +1081,7 @@ function sheetAlimento(nome, pre) {
         sheetAlimento(null, {
           nome: [a.nome, a.marca].filter(Boolean).join(' — ').slice(0, 60),
           kcal: a.kcal, p: a.p, c: a.c, g: a.g, fibre: a.fibre,
-          unita: a.unita, categoria: indietro?.categoria || '', fonte: 'stima',
+          unita: a.unita, categoria: indietro?.categoria || '', fonte: 'stima', micro: a.micro,
           origine: 'openfoodfacts', barcode: a.codice, avviso: a.coerenza
         });
       }, q);
@@ -1189,6 +1123,7 @@ function sheetAlimento(nome, pre) {
            campo('c', 'Carboidrati (g)', cur?.c), campo('g', 'Grassi (g)', cur?.g),
            campo('fibre', 'Fibre (g)', cur?.fibre));
   w.append(g);
+  if (cMic) w.append(cMic);
 
   /* La categoria si sceglie fra quelle che esistono gia'.
      Era un campo di testo con un datalist, cioe' in pratica da riscrivere ogni
@@ -1279,6 +1214,8 @@ function sheetAlimento(nome, pre) {
       fonte: pre?.origine && !confermato ? 'stima' : 'verificato'
     };
     if (pre?.barcode) p.alimenti[n].barcode = pre.barcode;
+    const mic = cMic ? microLeggi(cMic) : cur?.micro;
+    if (mic) p.alimenti[n].micro = mic;
     if (pre?.origine && !confermato) p.alimenti[n].origine = pre.origine;
     const pz = parseNum($('#al-pezzo').value);
     if (pz > 0) p.alimenti[n].pezzo = Math.round(pz);
@@ -2412,9 +2349,9 @@ function pdfPiano() {
   doc.chiudi((d, i, n) => {
     const y = d.H - 26;
     d.linea(X, y, X + W, y, { col: RES_C.rule, w: .4 });
-    d.testo(`Dieta · piano settimanale · ${today()}`, X, y + 10,
+    d.testo(`Piano settimanale · ${today()}`, X, y + 10,
       { size: 7.5, col: RES_C.ink3 });
-    d.testo(`${i} / ${n}`, X + W, y + 10, { size: 7.5, col: RES_C.ink3, align: 'right' });
+    d.testo(`${i} / ${n}`, X + W / 2, y + 10, { size: 7.5, col: RES_C.ink3, align: 'center' });
   });
   return doc.bytes();
 }

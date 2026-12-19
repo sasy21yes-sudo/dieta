@@ -134,12 +134,14 @@ function alliChiudi() {
  * @param {object[]} lista  gli scatti della posa, dal piu' vecchio
  * @param {number}   i      da quale si comincia
  * @param {boolean}  giro   true: le frecce passano da uno all'altro
+ * @param {object}   o      tondo: e' la foto del profilo, cornice quadrata e
+ *                          niente guide; nuovo: non e' ancora in archivio
  */
-function alliApri(lista, i, giro = false) {
+function alliApri(lista, i, giro = false, o = {}) {
   alliChiudi(); closeSheet();
   const c = alli = { lista, i, giro, reg: { ...ALLI_ZERO }, partenza: null,
     rif: S.settings.allineaRif || 'primo', opac: +(S.settings.allineaOpacita ?? 45),
-    prop: alliCornice(lista[0]), dita: new Map(), occupato: false, salvato: false };
+    prop: o.tondo ? 1 : alliCornice(lista[0]), tondo: o.tondo, nuovo: o.nuovo, dita: new Map(), occupato: false, salvato: false };
 
   const root = c.root = el('div', 'camf alli');
   root.setAttribute('role', 'dialog');
@@ -151,7 +153,7 @@ function alliApri(lista, i, giro = false) {
   x.onclick = alliChiudi;
   c.titolo = el('div', 'alli-tit');
   c.ok = el('button', 'alli-ok', 'Salva');
-  c.ok.onclick = async () => { if (await alliSalva()) { alliChiudi(); toast('Scatto salvato'); } };
+  c.ok.onclick = async () => { if (await alliSalva()) { alliChiudi(); toast(c.tondo ? 'Foto salvata' : 'Scatto salvato'); } };
   top.append(x, c.titolo, c.ok);
 
   const stage = c.stage = el('div', 'camf-stage alli-stage');
@@ -230,7 +232,7 @@ function alliProporzione() {
 async function alliCarica() {
   const c = alli, f = c.lista[c.i];
   c.occupato = true;
-  c.titolo.innerHTML = `<b>${esc(dataEstesa(f.giorno))}</b>`
+  c.titolo.innerHTML = `<b>${c.tondo ? 'Foto del profilo' : esc(dataEstesa(f.giorno))}</b>`
     + (c.giro ? `<span>${c.i + 1} di ${c.lista.length}</span>` : '');
   if (c.prima) c.prima.disabled = c.i === 0;
   if (c.dopo) c.dopo.disabled = c.i === c.lista.length - 1;
@@ -275,6 +277,11 @@ function alliMostra(salta) {
 /* ------------------------------------------------------------- la guida */
 function alliRif() {
   const c = alli;
+  if (c.tondo) {
+    c.ov.innerHTML = '<div class="alli-tondo"></div>';
+    c.rifs.hidden = true; c.co.r.hidden = true;
+    return;
+  }
   const voci = [];
   if (c.i > 0) voci.push(['primo', 'Primo scatto']);
   if (c.i > 1) voci.push(['prima', 'Quello prima']);
@@ -354,14 +361,15 @@ async function alliSalva() {
   const f = c.lista[c.i];
   /* Anche senza tocchi, una foto di un'altra proporzione va ritagliata: nella
      cornice la si e' vista cosi', e nel timelapse deve restare cosi'. */
-  if (JSON.stringify(c.reg) === c.partenza && Math.abs(f.w / f.h - c.prop) < .01) return true;
+  if (!c.nuovo && JSON.stringify(c.reg) === c.partenza && Math.abs(f.w / f.h - c.prop) < .01) return true;
   c.occupato = true;
   try {
     const n = await alliApplica(f, c.img, c.reg, c.prop);
     await fotoSalva(n);
     c.lista[c.i] = n;
     c.partenza = JSON.stringify(c.reg);
-    c.salvato = true;
+    c.salvato = true; c.nuovo = false;
+    if (c.tondo) fotoProfiloScorda();
     return true;
   } catch (e) {
     toast('Non riesco a salvare: ' + (e?.message || 'memoria piena?'));

@@ -1324,6 +1324,12 @@ function sheetGiorno(k) {
        <span class="mono ${Math.abs(diff) <= t[id] * 0.08 ? 'good' : ''}">${diff >= 0 ? '+' : ''}${nf(diff, dec)}</span>`));
   }
   w.append(g);
+  if (typeof sheetMicro === 'function' && MICRO && c.kcal > 0) {
+    const bm = el('button', 'btn wide', 'Micronutrienti del giorno');
+    bm.style.marginTop = '10px';
+    bm.onclick = () => sheetMicro(k, 1);
+    w.append(bm);
+  }
 
   /* pasti */
   const fatti = (plan.pasti || []).filter(s => d.pasti?.[chiaveP(s)]);

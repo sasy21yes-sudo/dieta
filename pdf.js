@@ -58,9 +58,12 @@ const PDF_BASE = {
   0xE8: 'e', 0xE9: 'e', 0xEA: 'e', 0xEB: 'e', 0xEC: 'i', 0xED: 'i', 0xEE: 'i',
   0xEF: 'i', 0xF1: 'n', 0xF2: 'o', 0xF3: 'o', 0xF4: 'o', 0xF5: 'o', 0xF6: 'o',
   0xF9: 'u', 0xFA: 'u', 0xFB: 'u', 0xFC: 'u',
-  0x91: "'", 0x92: "'", 0x93: '"', 0x94: '"', 0x95: '-', 0x96: '-', 0x97: '-',
-  0x85: '.', 0xB0: 'o', 0xB7: '.', 0xA0: ' '
+  0x91: "'", 0x92: "'", 0x93: '"', 0x94: '"', 0xB0: 'o', 0xB7: '.', 0xA0: ' '
 };
+
+/* Questi invece non somigliano a nessuna lettera: il trattino lungo e' largo
+   tre volte quello corto, e contato come corto usciva dal margine destro. */
+const PDF_WID_SEGNI = { 0x85: 1000, 0x95: 350, 0x96: 556, 0x97: 1000 };
 
 /* Da Unicode a WinAnsiEncoding. Latin-1 passa cosi' com'e'; le virgolette e i
    trattini tipografici stanno nella fascia 0x80-0x9F, che e' l'unica cosa in
@@ -85,6 +88,7 @@ function pdfLarghezza(s, size, bold) {
   let w = 0;
   for (const ch of pdfWin(s)) {
     const c = ch.charCodeAt(0);
+    if (PDF_WID_SEGNI[c]) { w += PDF_WID_SEGNI[c]; continue; }
     const k = c >= 32 && c <= 126 ? c : (PDF_BASE[c] || ' ').charCodeAt(0);
     w += t[k - 32] || 500;
   }
@@ -208,7 +212,8 @@ function pdfNuovo(o = {}) {
     let path = '';
     for (let i = 0; i < t.length;) {
       const c = t[i++];
-      if (c === 'M') path += `${PX(+t[i++])} ${PY(+t[i++])} m `;
+      if (c === 'L') path += `${PX(+t[i++])} ${PY(+t[i++])} l `;
+      else if (c === 'M') path += `${PX(+t[i++])} ${PY(+t[i++])} m `;
       else if (c === 'C') path += `${PX(+t[i++])} ${PY(+t[i++])} `
         + `${PX(+t[i++])} ${PY(+t[i++])} ${PX(+t[i++])} ${PY(+t[i++])} c `;
       else if (c === 'Z' || c === 'z') path += 'h ';
@@ -222,14 +227,33 @@ function pdfNuovo(o = {}) {
     return doc;
   };
 
+  /**
+   * Il marchio, alto `h` punti con l'angolo in alto a sinistra in (x, y).
+   * Il tracciato pesa una trentina di KB e sta in fondo al file come oggetto
+   * (`/Lg`): ogni pagina lo richiama, invece di riscriverselo.
+   */
+  doc.marchio = (x, y, h) => {
+    const k = h / 1000;
+    doc.conMarchio = true;
+    op(`q ${k.toFixed(5)} 0 0 ${k.toFixed(5)} ${pdfN(x)} ${pdfN(H - y - h)} cm /Lg Do Q`);
+    return doc;
+  };
+  /** Testa e nome in basso a destra, su ogni pagina di ogni documento. */
+  doc.firma = () => {
+    const h = 18, nome = logoScritta(), k = 6.6 / 700, largo = nome.w * k;
+    const y = H - 26 + 3.5;
+    doc.percorso(nome.d, { sx: k, ox: W - M - largo, oy: y + h / 2 - 3.3, fill: [14, 21, 19] });
+    return doc.marchio(W - M - largo - 5 - h, y, h);
+  };
+
   /** Il pie' di pagina si scrive alla fine, quando si sa quante sono. */
   doc.chiudi = pie => {
     if (typeof pie === 'function')
-      pagine.forEach((p, i) => { cur = p; pie(doc, i + 1, pagine.length); });
+      pagine.forEach((p, i) => { cur = p; pie(doc, i + 1, pagine.length); doc.firma(); });
     return doc;
   };
 
-  doc.bytes = () => pdfAssembla(pagine, W, H);
+  doc.bytes = () => pdfAssembla(pagine, W, H, doc.conMarchio);
   return doc;
 }
 
@@ -262,7 +286,34 @@ function pdfRighe(s, w, size, bold) {
  * un byte rende il file illeggibile, quindi le posizioni si contano sulla
  * stringa gia' costruita invece di stimarle.
  */
-function pdfAssembla(pagine, W, H) {
+/** Il marchio come oggetto richiamabile, 1000 x 1000, gia' raddrizzato (in PDF
+    la y sale). Sta nella sua tessera scura: sulla carta bianca la luce del
+    marmo sparirebbe, e del volto resterebbero i capelli. */
+function pdfMarchio() {
+  const strato = (d, col) => {
+    let i = 0;
+    const p = d.replace(/([MCZ])|(-?\d+)/g, (_, c, n) => {
+      if (c) { i = 0; return c === 'Z' ? 'h' : ''; }
+      return i++ % 2 ? String(LOGO.h - n) : n;
+    });
+    /* In PDF l'operatore viene dopo i numeri: due numeri fanno una partenza,
+       sei una curva. */
+    const v = p.split('h').map(s => s.trim().split(/\s+/).filter(Boolean)).filter(a => a.length);
+    return `${pdfCol(col)} rg ` + v.map(a => {
+      let r = `${a[0]} ${a[1]} m`;
+      for (let j = 2; j < a.length; j += 6) r += ` ${a.slice(j, j + 6).join(' ')} c`;
+      return r + ' h';
+    }).join(' ') + ' f*';
+  };
+  const R = 220, c = R * .4477, k = LOGO_ICONA.k;
+  const tessera = `${pdfCol([14, 21, 19])} rg ${R} 0 m ${1000 - R} 0 l ${1000 - c} 0 1000 ${c} 1000 ${R} c `
+    + `1000 ${1000 - R} l 1000 ${1000 - c} ${1000 - c} 1000 ${1000 - R} 1000 c ${R} 1000 l `
+    + `${c} 1000 0 ${1000 - c} 0 ${1000 - R} c 0 ${R} l 0 ${c} ${c} 0 ${R} 0 c h W f`;
+  return [tessera, `${k.toFixed(4)} 0 0 ${k.toFixed(4)} ${pdfN((1000 - LOGO.w * k) / 2 + LOGO_ICONA.x)} ${pdfN(1000 - LOGO_ICONA.y - LOGO.h * k)} cm`,
+          strato(LOGO.mezzo, [111, 130, 123]), strato(LOGO.luce, [244, 241, 234])].join('\n');
+}
+
+function pdfAssembla(pagine, W, H, marchio) {
   const objs = [];
   const add = s => { objs.push(s); return objs.length; };
 
@@ -270,7 +321,7 @@ function pdfAssembla(pagine, W, H) {
   const idPagine = 2;
   const idF1 = 3, idF2 = 4;
   // 1 catalogo, 2 albero delle pagine, 3-4 font, poi due oggetti per pagina
-  const idPag = i => 5 + i * 2, idCont = i => 6 + i * 2;
+  const idPag = i => 5 + i * 2, idCont = i => 6 + i * 2, idLg = 5 + nPag * 2;
 
   add(`<< /Type /Catalog /Pages ${idPagine} 0 R >>`);
   add(`<< /Type /Pages /Count ${nPag} /Kids [${
@@ -280,9 +331,15 @@ function pdfAssembla(pagine, W, H) {
   for (let i = 0; i < nPag; i++) {
     const cont = (pagine[i] || []).join('\n');
     add(`<< /Type /Page /Parent ${idPagine} 0 R /MediaBox [0 0 ${pdfN(W)} ${pdfN(H)}] `
-      + `/Resources << /Font << /F1 ${idF1} 0 R /F2 ${idF2} 0 R >> >> `
+      + `/Resources << /Font << /F1 ${idF1} 0 R /F2 ${idF2} 0 R >>${
+        marchio ? ` /XObject << /Lg ${idLg} 0 R >>` : ''} >> `
       + `/Contents ${idCont(i)} 0 R >>`);
     add(`<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`);
+  }
+  if (marchio) {
+    const d = pdfMarchio();
+    add(`<< /Type /XObject /Subtype /Form /BBox [0 0 1000 1000] /Resources << >> `
+      + `/Length ${d.length} >>\nstream\n${d}\nendstream`);
   }
 
   let file = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';

@@ -180,14 +180,14 @@ function salvaCardio(k, rec) {
 }
 
 /* ============================================================== cartolina */
-/** Legge la tavolozza validata dal CSS invece di riscriverla a mano qui. */
-function tinte() {
-  const cs = getComputedStyle(document.documentElement);
-  const g = (n, f) => (cs.getPropertyValue(n) || '').trim() || f;
-  return { ink: g('--ink', '#16181c'), paper: g('--paper', '#fbfaf7'),
-           pine: g('--pine', '#1f5c46'), amber: g('--amber', '#b0761f'),
-           wash: g('--wash', '#eeeae1') };
-}
+/* Le tinte dei due temi, scritte qui e non lette dal CSS: li' `--ink` e
+   `--paper` si scambiano quando il telefono e' al buio, e la cartolina usciva
+   con data ed etichette bianche su bianco. Un'immagine da mandare a qualcuno
+   non dipende da che ora e'. */
+const CART_T = {
+  scuro: { fondo: '#1D1D1F', testo: '#FFFFFF', pine: '#4FA88F', amber: '#D9A441' },
+  chiaro: { fondo: '#FFFFFF', testo: '#1D1D1F', pine: '#12594A', amber: '#8A5D0F' }
+};
 
 /**
  * La cartolina: 1080x1350, tracciato al centro, tre numeri sotto.
@@ -202,10 +202,8 @@ function disegnaCartolina(rec, opts = {}) {
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const x = cv.getContext('2d');
-  const T = tinte();
   const scuro = opts.tema !== 'chiaro';
-  const fondo = scuro ? T.ink : T.paper;
-  const testo = scuro ? T.paper : T.ink;
+  const T = CART_T[scuro ? 'scuro' : 'chiaro'], { fondo, testo } = T;
   const tenue = scuro ? 'rgba(255,255,255,.5)' : 'rgba(0,0,0,.45)';
 
   /* fondo con un alone che da' profondita' senza disturbare il tracciato */
@@ -224,9 +222,6 @@ function disegnaCartolina(rec, opts = {}) {
   x.textBaseline = 'alphabetic';
   const data = (rec.quando || '').slice(0, 10) || today();
   x.fillText(data.split('-').reverse().join('/').toUpperCase(), M, M + 20);
-  x.textAlign = 'right';
-  x.fillText('DIETA', W - M, M + 20);
-  x.textAlign = 'left';
 
   x.fillStyle = testo;
   x.font = '700 74px ui-serif, Georgia, "Times New Roman", serif';
@@ -238,7 +233,7 @@ function disegnaCartolina(rec, opts = {}) {
   /* --- il tracciato --- */
   const pts = rec.punti || [];
   const box = { t: M + 170, h: H - M - 330 - (M + 170) + 170 };
-  const areaY = M + 186, areaH = 690;
+  const areaY = M + 186, areaH = 650;
   if (pts.length > 3) {
     const lat0 = pts.reduce((a, p) => a + p[0], 0) / pts.length;
     const kx = Math.cos(lat0 * Math.PI / 180);
@@ -302,7 +297,7 @@ function disegnaCartolina(rec, opts = {}) {
     ['TEMPO', hms2(rec.durata_s || 0), ''],
     an ? ['ANDATURA', an.v, an.u] : ['ENERGIA', nf(rec.kcal ?? kcalCardio(rec)), 'kcal']
   ];
-  const yN = H - M - 96;
+  const yN = H - M - 140;
   x.strokeStyle = scuro ? 'rgba(255,255,255,.14)' : 'rgba(0,0,0,.1)';
   x.lineWidth = 2;
   x.beginPath(); x.moveTo(M, yN - 108); x.lineTo(W - M, yN - 108); x.stroke();
@@ -322,6 +317,7 @@ function disegnaCartolina(rec, opts = {}) {
     }
   });
   x.textAlign = 'left';
+  logoFirma(x, W, H, { h: 98, margine: 40, testo, tessera: !scuro });
   return cv;
 }
 

@@ -382,14 +382,14 @@
   },
   {
    "id": "forza-5",
-   "n": "Piu forte del 5%",
+   "n": "Più forte del 5%",
    "d": "Alza un massimale stimato del 5% dal primo",
    "tipo": "forza",
    "soglia": 5
   },
   {
    "id": "forza-15",
-   "n": "Piu forte del 15%",
+   "n": "Più forte del 15%",
    "d": "Alza un massimale stimato del 15% dal primo",
    "tipo": "forza",
    "soglia": 15
@@ -471,6 +471,5 @@
    "tipo": "backup",
    "soglia": 1
   }
- ],
- "nota_traguardi": "I traguardi si sbloccano da soli sui dati che hai gia' registrato: non chiedono niente in piu' e non si possono perdere. Servono a rendere visibile il tempo passato, che e' l'unica cosa che costruisce un fisico."
+ ]
 }

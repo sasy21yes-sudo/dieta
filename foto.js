@@ -301,7 +301,7 @@ function lapseCard(mie) {
 
   const box = el('div', 'lapse');
   const img = el('img');
-  box.append(img); c.append(box);
+  box.append(img, logoMarchio()); c.append(box);
 
   const info = el('div', 'read');
   c.append(info);
@@ -357,6 +357,7 @@ function sheetScatto(f, url, mie = [f]) {
   const box = el('div', 'lapse');
   box.style.maxHeight = '46vh';
   box.innerHTML = `<img src="${url}">`;
+  box.append(logoMarchio());
   w.append(box);
   w.append(el('p', 'muted',
     `${f.w}×${f.h} px${f.peso != null ? ' · ' + nf(f.peso, 1) + ' kg quel giorno' : ''}`));
@@ -376,9 +377,10 @@ function sheetScatto(f, url, mie = [f]) {
   }
 
   const sc = el('button', 'btn wide', 'Salva sul telefono');
-  sc.onclick = () => {
-    const a = document.createElement('a');
-    a.href = url; a.download = `dieta-${f.posa}-${f.giorno}.jpg`; a.click();
+  sc.onclick = async () => {
+    const nome = `dieta-${f.posa}-${f.giorno}.jpg`;
+    // se la firma non riesce la foto esce lo stesso: e' lei che serve
+    logoConsegna(await logoFirmaFoto(f.blob).catch(() => f.blob), nome);
   };
   w.append(sc);
 
@@ -415,6 +417,7 @@ function sliderConfronto(a, b) {
     <span class="riga"><i></i></span>
     <span class="tag sx">${esc(a.giorno.slice(5))}</span>
     <span class="tag dx">${esc(b.giorno.slice(5))}</span>`;
+  box.append(logoMarchio());
   const sopra = box.querySelector('.sopra'), riga = box.querySelector('.riga');
   const metti = v => {
     const q = Math.max(0, Math.min(1, v));
@@ -485,7 +488,8 @@ async function fotoPeso() {
   const t = await fotoTutte();
   const byte = t.reduce((a, f) => a + (f.blob?.size || 0) + (f.orig?.size || 0), 0);
   const prog = t.filter(f => (f.tipo || 'progresso') === 'progresso').length;
-  return { n: t.length, prog, piatti: t.length - prog, byte,
+  const piatti = t.filter(f => f.tipo === 'pasto').length;
+  return { n: t.length, prog, piatti, altre: t.length - prog - piatti, byte,
            stima: Math.round(byte * 1.37) };
 }
 
@@ -524,6 +528,7 @@ async function fotoImporta(o) {
   }
   /* Il contatore dei traguardi vive in `S` perche' i traguardi si calcolano
      sincroni: dopo un import va riallineato, o resta quello di prima. */
+  fotoProfiloScorda();
   const tutte = await fotoProgressi();
   S.settings.nFoto = tutte.length; save();
   return n;
@@ -588,6 +593,7 @@ async function sheetFotoBackup() {
   const p = await fotoPeso();
   info.innerHTML = `<span>${p.prog} dei progressi</span>`
     + (p.piatti ? `<span>${p.piatti} di piatti</span>` : '')
+    + (p.altre ? '<span>quella del profilo</span>' : '')
     + `<span>${nf(p.byte / 1048576, 1)} MB sul telefono</span>`
     + `<span>file circa ${nf(p.stima / 1048576, 1)} MB</span>`;
   esp.disabled = !p.n;

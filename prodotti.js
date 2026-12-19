@@ -90,6 +90,7 @@ function prodottoInAlimento(pr) {
     unita: pr.unita || 'g', fonte: 'verificato'
   };
   if (pr.barcode) p.alimenti[nome].barcode = pr.barcode;
+  if (pr.micro) p.alimenti[nome].micro = { ...pr.micro };
   pr.sostituisce = nome;
   save(); fondiPiano();
   return nome;
@@ -361,6 +362,8 @@ function sheetProdotto(p) {
            campo('fibre', 'Fibre', p?.fibre, 'g'),
            campo('barcode', 'Codice a barre', p?.barcode));
   w.append(g);
+  const cMic = microCampi(p?.micro);
+  if (cMic) w.append(cMic);
 
   /* Il collegamento a un alimento del piano.
      E' la parte che decide se questo prodotto conta davvero: senza, resta una
@@ -427,6 +430,9 @@ function sheetProdotto(p) {
       sostituisce: sost || null,
       creato: (p && p.creato) || today()
     };
+    // senza la tabella i campi non ci sono, e quello gia' scritto resta
+    const mic = cMic ? microLeggi(cMic) : p?.micro;
+    if (mic) rec.micro = mic;
     if (rec.kcal <= 0) { toast('Le calorie non possono essere zero'); return; }
     const L = prodotti();
     const i = L.findIndex(x => x.id === rec.id);
@@ -480,6 +486,7 @@ function sheetScan(onValori) {
   w.lastChild.style.marginTop = '0';
   const wrap = el('div', 'scanwrap',
     `<video id="scanbox" playsinline muted autoplay></video><div class="aim"></div>`);
+  wrap.append(logoMarchio());
   w.append(wrap);
   const stato = el('p', 'muted', 'Avvio della fotocamera…');
   w.append(stato);
@@ -565,7 +572,8 @@ function trovato(code, onValori) {
     // quindi non sono una stima e non portano `origine`
     if (onValori) {
       onValori({ codice: code, nome: noto.nome, marca: noto.marca, unita: noto.unita,
-                 kcal: noto.kcal, p: noto.p, c: noto.c, g: noto.g, fibre: noto.fibre });
+                 kcal: noto.kcal, p: noto.p, c: noto.c, g: noto.g, fibre: noto.fibre,
+                 micro: noto.micro });
       return;
     }
     closeSheet(); sheetProdotto(noto); toast('Prodotto gia\' registrato'); return;
@@ -610,7 +618,7 @@ function trovato(code, onValori) {
         nome: j.product.product_name || '', marca: (j.product.brands || '').split(',')[0].trim(),
         kcal: Math.round(n['energy-kcal_100g'] ?? 0),
         p: n.proteins_100g ?? 0, c: n.carbohydrates_100g ?? 0,
-        g: n.fat_100g ?? 0, fibre: n.fiber_100g ?? 0
+        g: n.fat_100g ?? 0, fibre: n.fiber_100g ?? 0, micro: microDaOFF(n)
       };
       if (onValori) {
         onValori({ codice: code, unita: 'g', origine: 'openfoodfacts', ...dati });
@@ -690,7 +698,8 @@ function daOFF(p) {
     p: num(n.proteins_100g) ?? 0,
     c: num(n.carbohydrates_100g) ?? 0,
     g: num(n.fat_100g) ?? 0,
-    fibre: num(n.fiber_100g) ?? 0
+    fibre: num(n.fiber_100g) ?? 0,
+    micro: microDaOFF(n)
   };
   a.coerenza = coerenza(a);
   return a;
